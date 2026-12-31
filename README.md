@@ -38,6 +38,10 @@ python3 talk.py say "Names are at 14"  # shows an answer on the board
 
 The server listens on your own computer only, and git ignores everything you design. There is no sign-in, so don't put it on the internet.
 
+## Thanks
+
+The ideas for comments and versions came from [ibelick/skills](https://github.com/ibelick/skills).
+
 ## License
 
 [MIT](LICENSE)
