@@ -1,0 +1,11 @@
+# What you design stays on your computer.
+board.json
+board.tmp
+history/
+feedback/
+listening
+reply.json
+reply.tmp
+web/ref/
+__pycache__/
+.DS_Store
