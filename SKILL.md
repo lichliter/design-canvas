@@ -22,6 +22,7 @@ The user designs in the browser. You put screens on the board, read what they ch
 2. **One change, one new picture, one question.** Say what you'd pick and why, in a sentence.
 3. **Listen while they design:** run `python3 talk.py wait` in the background. Comments and replies arrive as they write them, a few seconds after the last one. Changes made by hand come when they press Send. It prints both in words and ends. Then start it again.
 4. **Answer:** `python3 talk.py say "Names are at 14 now."` shows it on the board and resolves the comments they sent. Keep it to a sentence or two. `talk.py reply KEY "text"` answers in one comment and leaves it open.
+   **Often an emoji is enough:** `talk.py react KEY 👍` puts one on their comment without a message or an unread hint. Use it for thanks, agreement or "seen" (👀), and words only when there is something to say. Theirs arrive too: 👍 on your question means yes.
    **Comment like they do:** `talk.py comment "List › Our idea › Title" "Is this too loud?"`, or with `x,y,w,h` for an area of a frame. They see unread ones on the page, the pin and the Comments button, and can reply. Use it for a question or a reason about one place, one to three at a time. Comment on a new version only after their board has loaded it.
 5. **Read their changes as intent.** Snap near misses to the app's own spacing, sizes and colours, and say what you snapped.
 6. **Write it down** with exact values. Build from those once they say go, not from the canvas.

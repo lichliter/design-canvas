@@ -2,6 +2,7 @@
   talk.py wait                           blocks until they comment or press Send, then prints it
   talk.py say "text"                     a short answer for everything. It closes the comments they sent
   talk.py reply KEY "text"               answers in one comment, which stays open. KEY is in [brackets] in what wait prints
+  talk.py react KEY 👍                   an emoji on what they wrote last, when no words are needed
   talk.py comment "PLACE" "text"         your own comment on a piece
   talk.py comment "PLACE" x,y,w,h "text" the same on an area of a frame, in the frame's own units
 PLACE is an id or names, such as "List › Ours today › Title". Names in between may be left out. Add #2 for the second row of a list."""
@@ -17,6 +18,7 @@ def wait(hours=1.9):
             for file in new:
                 data = json.loads(file.read_text())
                 for c in data.get("comments", []):
+                    if "react" in c: print(f"{c['react'] or 'Reaction taken back'} [{c['key']}] on {c['on']}  (you wrote: {c['to']})"); continue
                     print(f"{'Reply' if c.get('to') else 'Comment'} [{c.get('key', '')}] on {c['on']}: {c['text']}" + (f"  (you wrote: {c['to']})" if c.get("to") else ""))
                 for c in data.get("changes", []): print(f"Changed: {c}")
                 file.rename(DONE / file.name)
@@ -46,9 +48,9 @@ def find(place):
 a = sys.argv[1:]
 if a == ["wait"]: wait()
 elif a[:1] == ["say"] and len(a) == 2: post(kind="say", text=a[1])
-elif a[:1] == ["reply"] and len(a) == 3:
+elif a[:1] in (["reply"], ["react"]) and len(a) == 3:
     if not any(c.get("key") == a[1] for c in board().get("comments", [])): sys.exit(f"There is no comment {a[1]} on the board.")
-    post(kind="reply", to=a[1], text=a[2])
+    post(kind=a[0], to=a[1], text=a[2])
 elif a[:1] == ["comment"] and len(a) in (3, 4):
     on = find(a[1])
     if len(a) == 4:
