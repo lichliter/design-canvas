@@ -2,7 +2,7 @@
 import http.server, json, os, pathlib, sys, time
 ROOT = pathlib.Path(__file__).parent
 BOARD, HISTORY = ROOT / "board.json", ROOT / "history"
-INBOX, LISTENING, REPLY = ROOT / "feedback", ROOT / "listening", ROOT / "reply.json"
+INBOX, LISTENING, NOTES = ROOT / "feedback", ROOT / "listening", ROOT / "notes.json"
 HISTORY.mkdir(exist_ok=True)
 INBOX.mkdir(exist_ok=True)
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -13,7 +13,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if self.path == "/status":
             heard = LISTENING.exists() and time.time() - LISTENING.stat().st_mtime < 6
             design = max(f.stat().st_mtime_ns for f in (ROOT / "web").iterdir() if f.is_file())
-            body = json.dumps({"listening": heard, "design": str(design), "reply": json.loads(REPLY.read_text()) if REPLY.exists() else None}).encode()
+            body = json.dumps({"listening": heard, "design": str(design), "notes": json.loads(NOTES.read_text()) if NOTES.exists() else []}).encode()
         elif self.path == "/board": body = BOARD.read_bytes() if BOARD.exists() else b"null"
         else: return super().do_GET()
         self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(body)

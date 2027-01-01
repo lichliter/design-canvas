@@ -23,7 +23,8 @@ Open http://localhost:8123. It saves by itself.
 - Frames, text, icons, pictures and auto layout, with pages, layers and properties
 - Lists with your own props, such as Done or Title. Change everything alike in the frame, or only what you picked
 - "Mixed" where instances differ, and a dot beside what one instance overrides
-- Snapping, distances, comments, versions, undo, light and dark
+- Comments on a piece or an area, with replies. Your AI can leave them too
+- Snapping, distances, versions, undo, light and dark
 
 ## Use it with an agent
 

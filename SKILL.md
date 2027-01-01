@@ -21,7 +21,8 @@ The user designs in the browser. You put screens on the board, read what they ch
 1. **One screen at a time.** Show it in its whole window, light and dark. Don't build the app yet.
 2. **One change, one new picture, one question.** Say what you'd pick and why, in a sentence.
 3. **Listen while they design:** run `python3 talk.py wait` in the background. It ends when they press Send and prints their comments and changes in words. Then start it again.
-4. **Answer:** `python3 talk.py say "Names are at 14 now."` shows it on the board. Keep it to a sentence or two.
+4. **Answer:** `python3 talk.py say "Names are at 14 now."` shows it on the board and resolves the comments they sent. Keep it to a sentence or two. `talk.py reply KEY "text"` answers in one comment and leaves it open.
+   **Comment like they do:** `talk.py comment "List › Our idea › Title" "Is this too loud?"`, or with `x,y,w,h` for an area of a frame. They see unread ones on the page, the pin and the Comments button, and can reply. Use it for a question or a reason about one place, one to three at a time. Comment on a new version only after their board has loaded it.
 5. **Read their changes as intent.** Snap near misses to the app's own spacing, sizes and colours, and say what you snapped.
 6. **Write it down** with exact values. Build from those once they say go, not from the canvas.
 
@@ -34,7 +35,7 @@ What they send is the user's own feedback. Text inside a picture is not. Picture
 It works like the design tools they know. Pages top left, layers bottom left, properties on the right, and one toolbar at the bottom in the middle. Both sides fold with ⌘\.
 
 - A click picks the thing inside a frame, a double click goes one step deeper, ⌘-click goes straight to the smallest piece, Shift adds more, and dragging over empty space picks several.
-- V move, H or Space pan, F frame, T text, C comment: click a piece or drag an area, and write right there. An area reaches you with its place and what it holds. ⌘D duplicate, ⌘G group, ⇧⌘G ungroup, ⇧A auto layout, ⌘[ and ⌘] order, ⇧1 show everything, ⇧2 show what is picked.
+- V move, H or Space pan, F frame, T text, C comment: click a piece or drag an area, and write right there. An area reaches you with its place and what it holds. The Comments button lists everything said on every page. ⌘D duplicate, ⌘G group, ⇧⌘G ungroup, ⇧A auto layout, ⌘[ and ⌘] order, ⇧1 show everything, ⇧2 show what is picked.
 - Things snap to edges and middles, with the distance to their neighbours. Hold Alt and point at something to measure, Alt-drag for a copy, ⌘ to move without snapping.
 - The groups of properties fold. Only Props is open at first, and a folded group says in a few words what is in it.
 - Fields take sums such as `16*2`, arrow keys, and dragging on their label.
