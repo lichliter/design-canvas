@@ -112,7 +112,7 @@ addEventListener('keydown',e=>{const t=e.target,c=e.metaKey||e.ctrlKey,k=e.key.t
  if(e.key==='Enter'&&one){stop();if(e.shiftKey)return pickOnly(upOf(one.id)?.id,selRow);if(one.type==='text')return write(one.id);if(one.children?.length){sel=one.children.map(x=>x.id);return refresh()}}
  if(e.key==='Tab'&&one){stop();const l=siblings(one.id).filter(n=>upOf(one.id)||visible(n));return pickOnly(l[(l.indexOf(one)+(e.shiftKey?l.length-1:1))%l.length].id,selRow)}
  if(e.key==='Backspace'||e.key==='Delete'){stop();return remove()}
- const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(m){stop();const q=e.shiftKey?10:1;return nudge(m[0]*q,m[1]*q)}
+ const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(m){stop();const q=e.shiftKey?8:1;return nudge(m[0]*q,m[1]*q)}
  const s={v:'move',h:'hand',f:'frame',t:'text',c:'comment'}[k];if(s&&!e.altKey)setTool(s)});
 const flowGuess=n=>{const c=copyOf(n);c.children=[...n.children];const b=n.children.map(x=>boxIn(x.id,n));flowOf(c,b);return c.layout};
 addEventListener('keyup',e=>{if(e.key===' '){space=false;view.classList.remove('hand')}if(e.key==='Alt'&&!drag){measure=false;guides=[];marks()}});addEventListener('blur',()=>{space=false;view.classList.remove('hand')});new ResizeObserver(()=>page&&marks()).observe(view);
