@@ -38,10 +38,11 @@ It works like the design tools they know. Pages top left, layers bottom left, pr
 - Things snap to edges and middles, with the distance to their neighbours. Hold Alt and point at something to measure, Alt-drag for a copy, ⌘ to move without snapping.
 - The groups of properties fold. Only Props is open at first, and a folded group says in a few words what is in it.
 - Fields take sums such as `16*2`, arrow keys, and dragging on their label.
-- Purple means connected: it belongs to a component. The switch at the top says what a change is for: Component (all of them) or Instance (only this one).
-- **Props are what the user defines for a component,** such as Done or Title. For the component, On next to a prop means "design how it looks when this is on". For an instance it turns the prop on, and text props get their text. They add, rename and delete props themselves.
-- **Mixed** means the instances differ. A field says "Mixed" and a switch such as Off / On lights neither side. In Component, typing over it sets all of them. Off or On there picks which look is being designed, and a second click on the lit one goes back to all.
-- **A blue dot** marks a value that this instance overrides, or that a prop changes when it is on. The section's header has one too, also when folded. A click on a dot goes back to the component's value; on a header it does so for the whole section.
+- **Shift-click adds or removes a piece,** also in another row, list or frame. Shift with a double click goes deeper there and keeps everything already picked.
+- Purple means connected: there are more of it in the same frame. The switch at the top says what a change is for: Frame (everything alike in the whole frame, also in other lists) or Instance (only what is picked). Picking two alike pieces switches to Instance. Places, texts and order are never copied to the others.
+- **Props are what the user defines for a list,** such as Done or Title. In Frame, On next to a prop means "design how it looks when this is on". For an instance it turns the prop on, and text props get their text. They add, rename and delete props themselves.
+- **Mixed** means the instances differ. A field says "Mixed" and a switch such as Off / On lights neither side. In Frame, typing over it sets all of them. Off or On there picks which look is being designed, and a second click on the lit one goes back to all.
+- **A blue dot** marks a value that this instance overrides, or that a prop changes when it is on. The section's header has one too, also when folded. A click on a dot goes back to the value the rest have; on a header it does so for the whole section.
 - ⌘D puts a copy where it belongs: by the same step as the last one, else beside the original with the gap its neighbours have, never on top of something.
 
 ## The format of start.js

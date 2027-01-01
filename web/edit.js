@@ -6,6 +6,21 @@ const rowOf=e=>{const r=e.closest('[data-row]');return r?+r.dataset.row:0};
 // A click takes the thing inside the frame. Lists and their row are see-through. ⌘ goes all the way down, a double click one step.
 function choose(P,deep){const p=P.ids;if(!p.length)return null;if(deep)return p[p.length-1];const up=sel[0]&&upOf(sel[0]);if(up&&up.type!=='list'){const s=p.find(i=>upOf(i)===up);if(s&&s!==p[0])return s}
  let k=0;while(k<p.length-1&&(k===0||node(p[k]).type==='list'||upOf(p[k])?.type==='list'||(node(p[k]).type==='frame'&&node(p[k]).through)))k++;return node(p[k]).lock?p[0]:p[k]}
+// Shift adds the piece that matches what is picked: a neighbour, else one of the same kind or just as deep. Never something that holds what is picked.
+function chooseMore(P){const p=P.ids,a=node(sel[0]);if(!a||!p.length)return choose(P);if(p.slice(1).some(i=>node(i).lock))return null;if(!upOf(a.id))return p[0];
+ const bad=i=>sel.some(s=>inside(s,i)),up=upOf(a.id),near=p.find(i=>upOf(i)===up);if(near&&!bad(near))return near;
+ const last=p[p.length-1],i=!holds(a)&&!holds(node(last))?last:p[Math.min(chain(a.id).length,p.length)-1];return bad(i)?p.slice(1).reverse().find(j=>!bad(j))||null:i}
+function pickMore(i,row){const of=Object.fromEntries(sel.map(j=>[j,rowsOf(j)])),had=of[i]||[],now=!listOf(i)?had.length?[]:[row]:had.includes(row)?had.filter(r=>r!==row):[...had,row];
+ if(now.length){if(!had.length)sel=[...sel,i];of[i]=now}else{sel=sel.filter(j=>j!==i);delete of[i]}
+ selRow=now.length?now[now.length-1]:of[sel[0]]?.[0]||0;rowPicks={key:pickKey(),of};
+ // Two of the same thing mean just these two, not all of them.
+ if(sel.some(j=>of[j].length>1||alike(j).some(k=>sel.includes(k))))state='_own';marks();panels()}
+const stepIn=(p,k)=>{let j=k+1;while(j<p.length-1&&(node(p[j]).type==='list'||upOf(p[j])?.type==='list'))j++;return p[j]};
+// Shift and a double click go one step deeper into what is under the pointer. Everything else stays picked.
+let more={t:0};
+function shiftPick(i,P){const now=Date.now(),p=P.ids,k=p.indexOf(more.i);
+ if(now-more.t<420&&k>=0&&more.row===P.row){const b=more.before;sel=b.sel;selRow=b.selRow;rowPicks=b.rowPicks;state=b.state;const on=p.filter(j=>sel.includes(j)&&rowsOf(j).includes(P.row)).pop(),at=on?p.indexOf(on):k,to=at<p.length-1?stepIn(p,at):p[at];more={t:0};if(on&&to!==on)pickMore(on,P.row);if(to!==on)pickMore(to,P.row);else{marks();panels()}return}
+ more={t:now,i,row:P.row,before:{sel:[...sel],selRow,rowPicks,state}};pickMore(i,P.row)}
 const pickOnly=(i,row)=>{sel=i?[i]:[];selRow=row||0;state='';marks();panels()};
 view.addEventListener('pointerdown',e=>{if(e.target.isContentEditable||e.target.closest('button'))return;document.activeElement?.blur?.();points.set(e.pointerId,[e.clientX,e.clientY]);try{view.setPointerCapture(e.pointerId)}catch{}
  if(points.size===2){if(drag?.on)undo();drag=null;band=drop=null;const[a,b]=[...points.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:cam.z,x:(a[0]+b[0])/2,y:(a[1]+b[1])/2};return}
@@ -16,16 +31,16 @@ view.addEventListener('pointerdown',e=>{if(e.target.isContentEditable||e.target.
  if(fl){points.delete(e.pointerId);const n=node(nm.dataset.name),l=versions(n.of),t=l[l.indexOf(n)+ +fl.dataset.flip];if(t){shown[n.of]=t.v;sel=[t.id];refresh();save()}return}
  if(h){const i=sel[0],n=node(i);drag={...s,k:'size',h:h.dataset.h,i,b:boxIn(i,upOf(i)),was:copyOf({x:n.x,y:n.y,r:n.r,w:n.w,h:n.h}),lines:snapLines([i])};return}
  if(tool==='frame'||tool==='text'){const P=pathAt(e),up=P.ids.map(node).filter(n=>n.type==='frame'&&!flows(n)&&!listOf(n.id)).pop()||null;drag={...s,k:'draw',t:tool,up,row:P.row};return}
- const P=nm?{ids:[nm.dataset.name],row:0}:pathAt(e),i=nm?nm.dataset.name:choose(P,e.metaKey||e.ctrlKey);
+ const P=nm?{ids:[nm.dataset.name],row:0}:pathAt(e),deep=e.metaKey||e.ctrlKey,again=e.shiftKey&&!deep&&Date.now()-more.t<420&&P.ids.includes(more.i),i=nm?nm.dataset.name:again?more.i:e.shiftKey&&!deep?chooseMore(P):choose(P,deep);
  if(tool==='comment'){if(i){pickOnly(i,P.row);setTool('move');points.delete(e.pointerId);comment()}return}
- if(!i||(s.touch&&!sel.includes(i))){if(s.touch){pan();drag.tap=i;drag.row=P.row;return}drag={...s,k:'band',add:e.shiftKey?[...sel]:[],up:null};if(!e.shiftKey)pickOnly(null);return}
- if(e.shiftKey){sel=sel.includes(i)?sel.filter(j=>j!==i):[...sel,i];selRow=P.row;marks();panels();return}
+ if(!i||(s.touch&&!sel.includes(i))){if(s.touch){pan();drag.tap=i;drag.row=P.row;return}drag={...s,k:'band',add:e.shiftKey?[...sel]:[],up:e.shiftKey&&P.ids.length&&sel[0]?upOf(sel[0]):null};if(!e.shiftKey)pickOnly(null);return}
+ if(e.shiftKey)return deep?pickMore(i,P.row):shiftPick(i,P);
  const root=!nm&&P.ids.length===1&&!upOf(i)&&holds(node(i))&&!sel.includes(i);
  if(!sel.includes(i))pickOnly(i,P.row);else if(P.ids.includes(i))selRow=P.row;
  drag=root?{...s,k:'band',add:[],up:node(i),keep:i}:{...s,k:'move',hit:i,P}});
 view.addEventListener('pointermove',e=>{if(points.has(e.pointerId))points.set(e.pointerId,[e.clientX,e.clientY]);
  if(pinch&&points.size===2){const[a,b]=[...points.values()],x=(a[0]+b[0])/2,y=(a[1]+b[1])/2,o=origin();cam.x+=x-pinch.x;cam.y+=y-pinch.y;pinch.x=x;pinch.y=y;return zoomTo(pinch.z*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d,x-o.x,y-o.y)}
- if(!drag){if(e.pointerType==='touch'||tool==='hand')return;const P=pathAt(e),nm=e.target.closest('.name'),i=nm?nm.dataset.name:choose(P,e.metaKey||e.ctrlKey);if(hot?.id!==i||hot?.row!==P.row||measure!==e.altKey){hot=i?{id:i,row:P.row}:null;measure=e.altKey;guides=measure&&sel.length&&hot&&hot.id!==sel[0]?between():[];marks();treeHot()}return}
+ if(!drag){if(e.pointerType==='touch'||tool==='hand')return;const P=pathAt(e),nm=e.target.closest('.name'),deep=e.metaKey||e.ctrlKey,i=nm?nm.dataset.name:e.shiftKey&&!deep?chooseMore(P):choose(P,deep);if(hot?.id!==i||hot?.row!==P.row||measure!==e.altKey){hot=i?{id:i,row:P.row}:null;measure=e.altKey;guides=measure&&sel.length&&hot&&hot.id!==sel[0]?between():[];marks();treeHot()}return}
  const dx=e.clientX-drag.px,dy=e.clientY-drag.py;if(!drag.on&&Math.hypot(dx,dy)<4)return;
  if(drag.k==='pan'){drag.on=true;cam.x=drag.cam.x+dx;cam.y=drag.cam.y+dy;return place()}
  const o=origin();

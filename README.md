@@ -21,7 +21,7 @@ Open http://localhost:8123. It saves by itself.
 ## What it does
 
 - Frames, text, icons, pictures and auto layout, with pages, layers and properties
-- Components with your own props, such as Done or Title. Change all of them, or only one
+- Lists with your own props, such as Done or Title. Change everything alike in the frame, or only what you picked
 - "Mixed" where instances differ, and a dot beside what one instance overrides
 - Snapping, distances, comments, versions, undo, light and dark
 

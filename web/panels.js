@@ -35,27 +35,28 @@ addEventListener('pointermove',e=>{if(!td)return;if(!td.on&&Math.abs(e.clientY-t
 addEventListener('pointerup',()=>{const t=td;td=null;if(!t)return;if(!t.on){if(t.solo)pickOnly(t.solo,selRow);return}if(!t.to)return drawTree();const ids=topmost(sel).filter(i=>upOf(i)?.type!=='list'),bs=ids.map(i=>boxIn(i,t.to.up));if(!ids.length)return drawTree();change(()=>{const l=ids.map(detach);let at=1e9;if(t.to.near){const s=t.to.up?t.to.up.children:page.nodes;at=s.findIndex(n=>n.id===t.to.near)+(t.to.after?1:0)}l.forEach((n,k)=>{if(flows(t.to.up)){delete n.x;delete n.y;delete n.r;delete n.pin}else free(n,bs[k]);put_(n,t.to.up,at+k)})})});
 
 // Properties. A field shows what is shared by everything picked, and writes to all of it.
-// In a list a change is for the component (every row), the flagged rows, or this one instance ('_own').
+// A change is for the frame (everything alike in it, every row), for the flagged rows, or for this one instance ('_own').
 const STATED=['size','weight','color','fill','opacity','lh','hide'],inState=()=>state&&sel.length,rowNow=i=>listOf(i)?.rows[selRow];
 const layer=(n,make)=>state==='_own'?make?((rowNow(n.id)._own??={})[n.id]??={}):rowNow(n.id)?._own?.[n.id]:make?((n.when??={})[state]??={}):n.when?.[state];
 const isOff=()=>state[0]==='!',flagNow=()=>isOff()?state.slice(1):state;
 // In a component a value counts for every row it is drawn in, so it can be mixed.
 const across=(n,k)=>{const l=listOf(n.id);if(state||!l||!STATED.includes(k))return null;const v=l.rows.filter(r=>(!n.showIf||r[n.showIf])&&(!n.bind||r[n.bind])).map(r=>val(n,k,{row:r,flags:flagsOf(r)}));return v.length?v:null};
-const differs=(n,k)=>{if(!inState()||isOff()||!STATED.includes(k))return false;const l=layer(n);return!!l&&k in l};
+const differs=(n,k)=>{if(!inState()||isOff()||!STATED.includes(k))return false;const l=layer(n);return!!l&&k in l},ownRows=n=>state==='_own'&&listOf(n.id)?rowsOf(n.id):[selRow];
 const prune=n=>{if(n.when){for(const f in n.when)if(!Object.keys(n.when[f]).length)delete n.when[f];if(!Object.keys(n.when).length)delete n.when}for(const r of listOf(n.id)?.rows||[])if(r._own){if(r._own[n.id]&&!Object.keys(r._own[n.id]).length)delete r._own[n.id];if(!Object.keys(r._own).length)delete r._own}};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),inherit=(n,k)=>{const l=layer(n);if(!l||!(k in l))return get_(n,k);const v=l[k];delete l[k];const w=get_(n,k);l[k]=v;return w};
 const get_=(n,k)=>{if(!state||isOff())return n[k];const l=layer(n);if(l&&k in l)return l[k];const r=state==='_own'?rowNow(n.id):null;return val(n,k,r?{row:{},flags:flagsOf(r)}:null)};
-function shared(k,of=picked(),d){const v=of.flatMap(n=>across(n,k)||[get_(n,k)]).map(x=>JSON.stringify(x??d));return v.every(x=>x===v[0])?v[0]===undefined?undefined:JSON.parse(v[0]):MIXED}
+function shared(k,of=picked(),d){if(!state&&STATED.includes(k))of=[...of,...of.flatMap(n=>alike(n.id)).map(node)];const v=of.flatMap(n=>across(n,k)||ownRows(n).map(r=>withRow(r,()=>get_(n,k)))).map(x=>JSON.stringify(x??d));return v.every(x=>x===v[0])?v[0]===undefined?undefined:JSON.parse(v[0]):MIXED}
 const MIXED=Symbol('mixed');const DEF={weight:400,opacity:100,color:'ink',hide:false};
-function assign(n,k,v){const l=STATED.includes(k)?listOf(n.id):null,put=()=>{if(v===undefined)delete n[k];else n[k]=v};if(!l)return put();
+const assign=(n,k,v)=>ownRows(n).forEach(r=>withRow(r,()=>assignRow(n,k,v)));
+function assignRow(n,k,v){const l=STATED.includes(k)?listOf(n.id):null,put=()=>{if(v===undefined)delete n[k];else n[k]=v};if(!l)return put();
  // Off: whoever has the prop on keeps the look it has now.
  if(state&&isOff()){const f=flagNow();if(!(n.when?.[f]&&k in n.when[f])&&!same(n[k],v))((n.when??={})[f]??={})[k]=n[k]??DEF[k]??(k==='fill'?'none':null);return put()}
  if(state){if(same(v??DEF[k],inherit(n,k)??DEF[k])){const x=layer(n);if(x)delete x[k];prune(n)}else layer(n,true)[k]=v??(k==='fill'?'none':DEF[k]??null);return}
  // The whole component: what is typed here counts for every instance.
  for(const f in n.when||{})delete n.when[f][k];for(const r of l.rows)if(r._own?.[n.id])delete r._own[n.id][k];prune(n);put()}
 // A dot beside every value that an instance, or a prop that is on, changes. A click takes the component's value back.
-const over_=k=>picked().some(n=>[k].flat().some(j=>differs(n,j)));
-function dotFor(w,k,name){if(!k||!over_(k))return w;const b=el('button','over',w),of=state==='_own'?'the component':`when ${propsOf(listOf(sel[0])).find(p=>p.k===state)?.name} is off`;b.title=state==='_own'?'Overridden here. Click to follow the component again':`Different from ${of}. Click to make it the same`;b.ariaLabel='Reset '+name;b.onpointerdown=e=>e.stopPropagation();b.onclick=e=>{e.preventDefault();e.stopPropagation();change(()=>picked().forEach(n=>{const l=layer(n);if(l)[k].flat().forEach(j=>delete l[j]);prune(n)}))};return w}
+const over_=k=>picked().some(n=>ownRows(n).some(r=>withRow(r,()=>[k].flat().some(j=>differs(n,j)))));
+function dotFor(w,k,name){if(!k||!over_(k))return w;const b=el('button','over',w),of=state==='_own'?'the rest':`when ${propsOf(listOf(sel[0])).find(p=>p.k===state)?.name} is off`;b.title=state==='_own'?'Overridden here. Click to follow the rest again':`Different from ${of}. Click to make it the same`;b.ariaLabel='Reset '+name;b.onpointerdown=e=>e.stopPropagation();b.onclick=e=>{e.preventDefault();e.stopPropagation();change(()=>picked().forEach(n=>ownRows(n).forEach(r=>withRow(r,()=>{const l=layer(n);if(l)[k].flat().forEach(j=>delete l[j]);prune(n)}))))};return w}
 const setAll=(k,v,of=picked())=>change(()=>of.forEach(n=>assign(n,k,v)));
 // Each group folds. Only Props is open at first; a folded group says in a few words what is in it.
 let opened={};try{opened=JSON.parse(localStorage.opened||'{}')}catch{}
@@ -83,29 +84,29 @@ const inList=(l,f)=>(function w(n){f(n);(n.children||[]).forEach(w)})(l.children
 function addProp(l,type){const old=propsOf(l),used=new Set([...old.map(p=>p.k),...l.rows.flatMap(Object.keys)]);let i=1,k;do k=type+i++;while(used.has(k));const name=type==='text'?'New text':'New switch',t=picked().find(n=>n.type==='text'&&!n.bind);change(()=>{l.props=[...copyOf(old),{k,name,type}];if(type==='text'){l.rows.forEach(r=>r[k]=t?t.text||'Text':'Text');if(t){t.bind=k;delete t.text}}});renameProp(k)}
 function renameProp(k){const e=props.querySelector(`[data-prop="${k}"] span`),l=listOf(sel[0]);if(!e||!l)return;rename(e,e.textContent,t=>{l.props=copyOf(propsOf(l));l.props.find(p=>p.k===k).name=t})}
 function dropProp(l,p){change(()=>{l.props=copyOf(propsOf(l)).filter(q=>q.k!==p.k);const first=l.rows[0][p.k];l.rows.forEach(r=>delete r[p.k]);inList(l,n=>{if(n.bind===p.k){delete n.bind;n.text=typeof first==='string'?first:'Text'}if(n.showIf===p.k)delete n.showIf;if(n.when){delete n.when[p.k];if(!Object.keys(n.when).length)delete n.when}});if(flagNow()===p.k)state=''});say('Prop deleted. ⌘Z brings it back')}
-function propsGroup(l){const own=state==='_own',row=l.rows[selRow]||l.rows[0],list=propsOf(l),s=sect('Props',String(list.length));
+function propsGroup(l){const own=state==='_own',mine=[...new Set(sel.filter(i=>listOf(i)===l).flatMap(rowsOf))].map(i=>l.rows[i]).filter(Boolean),these=mine.length?mine:[l.rows[0]],list=propsOf(l),s=sect('Props',String(list.length));
  for(const p of list){const e=el('div','prop',s);e.dataset.prop=p.k;const n=el('span','',e);n.textContent=p.name;n.title=own?p.name:'Double-click to rename';if(!own)n.ondblclick=()=>renameProp(p.k);
-  const vals=l.rows.map(r=>p.type==='flag'?!!r[p.k]:r[p.k]??''),mix=vals.some(v=>v!==vals[0]);
+  const vals=(own?these:l.rows).map(r=>p.type==='flag'?!!r[p.k]:r[p.k]??''),mix=vals.some(v=>v!==vals[0]);
   // Mixed: neither is lit, and a change counts for all of them. A second click on the lit one goes back to that.
-  if(p.type==='flag'){const now=own?!!row[p.k]:flagNow()===p.k?!isOff():mix?MIXED:vals[0],g=el('div','seg words',e);
-   for(const[v,t]of[[false,'Off'],[true,'On']]){const b=button(t,()=>{if(own)return change(()=>v?row[p.k]=1:delete row[p.k]);state=v===now||!mix&&v===vals[0]?'':v?p.k:'!'+p.k;if(state){const i=l.rows.findIndex(r=>!!r[p.k]===v);if(i>=0)selRow=i}marks();panels()},{on:v===now});b.title=own?`${p.name} ${t.toLowerCase()} for this one`:v===now&&mix?'Back to all of them':`Design how it looks when ${p.name} is ${t.toLowerCase()}`;g.append(b)}}
-  else{const w=el('label','num',e),i=el('input','',w);i.value=own?row[p.k]??'':mix?'':vals[0];if(!own&&mix)i.placeholder='Mixed';i.ariaLabel=p.name;i.onfocus=()=>i.select();i.onkeydown=k=>{k.stopPropagation();if(k.key==='Enter')i.blur()};i.onchange=()=>change(()=>{for(const r of own?[row]:l.rows)if(i.value)r[p.k]=i.value;else delete r[p.k]});if(!own)i.title='Fills in the same text for all of them'}
+  if(p.type==='flag'){const now=own?mix?MIXED:vals[0]:flagNow()===p.k?!isOff():mix?MIXED:vals[0],g=el('div','seg words',e);
+   for(const[v,t]of[[false,'Off'],[true,'On']]){const b=button(t,()=>{if(own)return change(()=>these.forEach(r=>v?r[p.k]=1:delete r[p.k]));state=v===now||!mix&&v===vals[0]?'':v?p.k:'!'+p.k;if(state){const i=l.rows.findIndex(r=>!!r[p.k]===v);if(i>=0)selRow=i}marks();panels()},{on:v===now});b.title=own?`${p.name} ${t.toLowerCase()} for this one`:v===now&&mix?'Back to all of them':`Design how it looks when ${p.name} is ${t.toLowerCase()}`;g.append(b)}}
+  else{const w=el('label','num',e),i=el('input','',w);i.value=mix?'':vals[0];if(mix)i.placeholder='Mixed';i.ariaLabel=p.name;i.onfocus=()=>i.select();i.onkeydown=k=>{k.stopPropagation();if(k.key==='Enter')i.blur()};i.onchange=()=>change(()=>{for(const r of own?these:l.rows)if(i.value)r[p.k]=i.value;else delete r[p.k]});if(!own)i.title='Fills in the same text for all of them'}
   if(!own){const b=button('Delete '+p.name,()=>dropProp(l,p),{icon:'trash'});e.append(b)}}
  if(!own){const r=el('div','row',s);r.append(button('+ On/off',()=>addProp(l,'flag')),button('+ Text',()=>addProp(l,'text')))}}
 const textHint=ns=>[say_(shared('size',ns)),{400:'Regular',500:'Medium',600:'Semibold',700:'Bold'}[shared('weight',ns,400)]].filter(Boolean).join(' ');
 const foldR=()=>button('Hide properties',()=>side('right'),{icon:'dockr',key:'⌘\\'});
 function drawProps(){props.textContent='';const ns=picked();
- if(!ns.length){const h=el('header','big',props);el('h2','',h).textContent=page.name;h.append(foldR());el('p','',props).textContent='Pick something to change it. ⌘-click goes straight to the smallest piece, a double click goes one step deeper, and Shift adds more.';return}
- const one=ns.length===1?ns[0]:null,up=upOf(ns[0].id),free_=ns.every(n=>!flows(upOf(n.id))||n.abs),inFlow=ns.every(n=>flows(upOf(n.id))&&!n.abs),lst=listOf(ns[0].id),b=()=>one?boxIn(one.id,up):{};
- const h=el('header','big',props),nm=el('h2','',h);nm.textContent=one?one.name||one.text||one.type:ns.length+' things';if(one)nm.ondblclick=()=>rename(nm,nm.textContent,t=>one.name=t);h.append(button('Copy name',async()=>{const t=where(sel[0],selRow);try{await navigator.clipboard.writeText(t);say('Copied: '+t)}catch{prompt('Copy this name',t)}},{icon:'copy'}),foldR());
- if(!lst)state='';else{const flags=propsOf(lst).filter(p=>p.type==='flag').map(p=>p.k);if(state&&state!=='_own'&&!flags.includes(flagNow()))state='';
-  const s=el('div','scope',props),w=el('div','seg words',s);[['','Component',`Changes all ${lst.rows.length} of them`],['_own','Instance','Changes only this one']].forEach(([k,t,tip])=>{const b=button(t,()=>{state=k;marks();panels()},{on:(state==='_own')===(k==='_own')});b.title=tip;w.append(b)});
-  propsGroup(lst);
-  if(state){const has=!isOff()&&ns.some(n=>Object.keys(layer(n)||{}).length),S=ns.every(n=>n.type==='text');
+ if(!ns.length){const h=el('header','big',props);el('h2','',h).textContent=page.name;h.append(foldR());el('p','',props).textContent='Pick something to change it. ⌘-click goes straight to the smallest piece, a double click goes one step deeper, and Shift adds more. Shift with a double click goes deeper and keeps what is picked.';return}
+ const one=ns.length===1?ns[0]:null,up=upOf(ns[0].id),free_=ns.every(n=>!flows(upOf(n.id))||n.abs),inFlow=ns.every(n=>flows(upOf(n.id))&&!n.abs),lst=listOf(ns[0].id)||(state==='_own'?ns.map(n=>listOf(n.id)).find(Boolean):null),count=pickCount(),kin=[...new Set(ns.flatMap(n=>[n.id,...alike(n.id)]))],all=kin.reduce((n,i)=>n+world.querySelectorAll(`[data-id="${i}"]`).length,0),b=()=>one?boxIn(one.id,up):{};
+ const h=el('header','big',props),nm=el('h2','',h);nm.textContent=count===1?one.name||one.text||one.type:count+' things';if(count===1)nm.ondblclick=()=>rename(nm,nm.textContent,t=>one.name=t);h.append(button('Copy name',async()=>{const t=where(sel[0],selRow);try{await navigator.clipboard.writeText(t);say('Copied: '+t)}catch{prompt('Copy this name',t)}},{icon:'copy'}),foldR());
+ if(!lst&&(state!=='_own'||kin.length===ns.length))state='';if(lst||kin.length>ns.length){const flags=(lst?propsOf(lst):[]).filter(p=>p.type==='flag').map(p=>p.k);if(state&&state!=='_own'&&!flags.includes(flagNow()))state='';
+  const s=el('div','scope',props),w=el('div','seg words',s);[['','Frame',`Changes all ${all} in this frame`],['_own','Instance',count>1?`Changes only these ${count}`:'Changes only this one']].forEach(([k,t,tip])=>{const b=button(t,()=>{state=k;marks();panels()},{on:(state==='_own')===(k==='_own')});b.title=tip;w.append(b)});
+  if(lst)propsGroup(lst);
+  if(lst&&state){const has=!isOff()&&ns.some(n=>ownRows(n).some(r=>withRow(r,()=>Object.keys(layer(n)||{}).length))),S=ns.every(n=>n.type==='text');
    if(S)textFields(sect('Text',textHint(ns),['size','lh','weight']),ns);
    if(ns.every(n=>n.type==='text'||n.type==='icon'))colour(sect('Colour',tint(shared('color',ns,'ink')),'color'),'color',shared('color',ns,'ink'));if(ns.every(n=>n.type!=='icon'))colour(sect('Background',tint(shared('fill',ns)),'fill'),'fill',shared('fill',ns),true);
    const l=sect('Look','',['opacity','hide']),g=el('div','two',l),hid=shared('hide',ns,false);num(g,'○',()=>shared('opacity',picked(),100),v=>picked().forEach(n=>assign(n,'opacity',v)),{min:0,max:100,title:'Opacity',k:'opacity'});pickList(g,'',[[false,'Shown'],[true,'Hidden']],hid,v=>setAll('hide',v),{title:'Shown or hidden',k:'hide'});
-   if(has){const x=el('div','reset',props);x.append(button(state==='_own'?'Follow the component again':'Look the same as when it is off',()=>change(()=>ns.forEach(n=>{if(state==='_own'){const r=rowNow(n.id);if(!r?._own)return;delete r._own[n.id];if(!Object.keys(r._own).length)delete r._own}else if(n.when){delete n.when[state];if(!Object.keys(n.when).length)delete n.when}}))))}return talk()}}
+   if(has){const x=el('div','reset',props);x.append(button(state==='_own'?'Follow the rest again':'Look the same as when it is off',()=>change(()=>ns.forEach(n=>{if(state==='_own')ownRows(n).forEach(i=>{const r=listOf(n.id)?.rows[i];if(!r?._own)return;delete r._own[n.id];if(!Object.keys(r._own).length)delete r._own});else if(n.when){delete n.when[state];if(!Object.keys(n.when).length)delete n.when}}))))}return talk()}}
 
  const pos=sect('Position and size',one?`${Math.round(b().w)} × ${Math.round(b().h)}`:'');
  if(ns.length>1||free_&&up){const s=el('div','seg tools',pos);[['al','Align left','l'],['ac','Align centre','c'],['ar','Align right','r'],['at','Align top','t'],['am','Align middle','m'],['ab','Align bottom','b'],['dh','Even gaps across','dh'],['dv','Even gaps down','dv']].forEach(([i,t,k])=>s.append(button(t,()=>align(k),{icon:i,off:k[0]==='d'&&k.length>1&&ns.length<3||!free_})))}

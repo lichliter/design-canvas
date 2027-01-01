@@ -39,4 +39,5 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         name = f"{time.time_ns()}.json"; temp = INBOX / (name + ".tmp"); temp.write_text(data); os.replace(temp, INBOX / name)
         self.send_response(204); self.end_headers()
     def log_message(self, *a): pass
+http.server.ThreadingHTTPServer.request_queue_size = 64  # Pages load many files at once.
 http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 8123), Handler).serve_forever()

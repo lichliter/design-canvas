@@ -8,13 +8,31 @@ const chain=i=>{const l=[];for(let n=node(i);n;n=upOf(n.id))l.unshift(n);return 
 const listOf=i=>chain(i).reverse().find(n=>n.type==='list'&&n.id!==i)||null,flows=n=>!!n&&(n.type==='list'||n.layout==='row'||n.layout==='col'),holds=n=>!!n&&(n.type==='frame'||n.type==='list');
 // Connected: a list, its row and all that is in it. One change goes to every row.
 const linked=i=>node(i)?.type==='list'||!!listOf(i);
+// The same piece in several rows of a list counts as several picks. It holds only for this selection.
+let rowPicks={key:'',of:{}};const pickKey=()=>sel.join()+'|'+selRow,rowsOf=i=>rowPicks.key===pickKey()&&rowPicks.of[i]||[selRow],pickCount=()=>sel.reduce((n,i)=>n+rowsOf(i).length,0),withRow=(r,f)=>{const was=selRow;selRow=r;try{return f()}finally{selRow=was}};
+// Pieces that are the same thing elsewhere in the frame: the same name in the same kind of place, or neighbours built the same way.
+const builtLike=(a,b)=>['size','weight','radius','h','layout','gap'].every(k=>a[k]===b[k])&&JSON.stringify(a.pad)===JSON.stringify(b.pad);
+function isAlike(a,b){if(a.type!==b.type)return false;const p=upOf(a.id),q=upOf(b.id);if(!p||!q)return false;
+ if(a.name===b.name){if(p.name===q.name)return true;const g=upOf(p.id),h=upOf(q.id);return!!g&&!!h&&g.name===h.name&&builtLike(a,b)}
+ return a.type==='frame'&&flows(p)&&p.name===q.name&&builtLike(a,b)&&a.children.length>0&&a.children.length===b.children.length&&a.children.every((c,i)=>c.type===b.children[i].type&&c.name===b.children[i].name)}
+function alike(i){const n=node(i),root=n&&rootOf(i),out=[];if(!n||n===root)return out;(function walk(l){for(const m of l){if(m.lock&&!inside(i,m.id))continue;if(m!==n&&!inside(m.id,i)&&!inside(i,m.id)&&isAlike(n,m))out.push(m.id);if(m.children)walk(m.children)}})(root.children);return out}
+// In Frame, what changes about a picked piece changes for everything alike. Places, texts and structure stay each one's own.
+const OWN=['id','type','name','children','rows','props','x','y','r','pin','abs','text','bind','showIf','of','v','lock','star','layout','css','when'];let watched=[];
+const plain=n=>{const{children,rows,...k}=n;return copyOf(k)};
+const watch=()=>{watched=state==='_own'?[]:sel.filter(node).map(i=>({i,up:upOf(i)?.id,was:plain(node(i)),to:alike(i)}))};
+function mirror(){if(state==='_own')return;for(const w of watched){const n=node(w.i);if(!n||upOf(w.i)?.id!==w.up||n.abs!==w.was.abs)continue;
+  const keys=[...new Set([...Object.keys(w.was),...Object.keys(n)])].filter(k=>!OWN.includes(k)&&JSON.stringify(w.was[k])!==JSON.stringify(n[k])),flags=o=>Object.keys(o||{}).sort().join(),turned=JSON.stringify(w.was.when)!==JSON.stringify(n.when);if(!keys.length&&!turned)continue;
+  for(const j of w.to){const m=node(j);if(!m)continue;const same=flags(m.when)===flags(w.was.when);
+   for(const k of keys){if(n[k]===undefined)delete m[k];else m[k]=copyOf(n[k]);if(!state&&STATED.includes(k)){for(const f in m.when||{})delete m.when[f][k];for(const r of listOf(j)?.rows||[])if(r._own?.[j])delete r._own[j][k]}}
+   if(state&&turned&&same&&listOf(j)){if(n.when)m.when=copyOf(n.when);else delete m.when}prune(m)}
+  w.was=plain(n)}}
 const topmost=l=>l.filter(i=>!l.some(j=>j!==i&&inside(i,j)));
 const versions=of=>page.nodes.filter(n=>n.of===of).sort((a,b)=>a.v-b.v),visible=n=>{if(!n.of)return true;const l=versions(n.of);return(l.find(x=>x.v===shown[n.of])||l[l.length-1])===n};
 
-const snap0=()=>JSON.stringify({doc,page:page.id}),keep=()=>{past.push(snap0());if(past.length>120)past.shift();next=[]};
-function load(j){const d=JSON.parse(j);doc=d.doc;page=doc.pages.find(p=>p.id===d.page)||doc.pages[0];index();sel=sel.filter(node)}
+const snap0=()=>JSON.stringify({doc,page:page.id}),keep=()=>{watch();past.push(snap0());if(past.length>120)past.shift();next=[]};
+function load(j){watched=[];const d=JSON.parse(j);doc=d.doc;page=doc.pages.find(p=>p.id===d.page)||doc.pages[0];index();sel=sel.filter(node)}
 const swap=(a,b)=>{if(!a.length)return;b.push(snap0());load(a.pop());refresh();save()},undo=()=>swap(past,next),redo=()=>swap(next,past);
-const change=f=>{keep();f();index();sel=sel.filter(node);refresh();save()};
+const change=f=>{keep();f();index();mirror();sel=sel.filter(node);refresh();save()};
 const pack=()=>JSON.stringify({v:2,pages:doc.pages,page:page.id,seen,comments,shown,base,heard});
 let saving;async function put(){const r=await fetch('board',{method:'PUT',headers:{'X-Canvas':'1'},body:pack()});if(!r.ok)throw 0}
 const save=()=>{if(!ready)return;clearTimeout(saving);saving=setTimeout(async()=>{try{await put()}catch{say('Not saved. Check the connection, or reload.');saving=setTimeout(save,5000)}},500)};

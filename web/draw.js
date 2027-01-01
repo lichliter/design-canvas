@@ -1,6 +1,6 @@
 // Turns nodes into page elements. Auto layout is the browser's own flexbox.
 const view=$('#view'),world=$('#world'),over=$('#over');let cam={x:0,y:0,z:1};
-const origin=()=>{const r=view.getBoundingClientRect();return{x:r.left,y:r.top}},elOf=(i,row=0)=>{const l=world.querySelectorAll(`[data-id="${i}"]`);return l[row]||l[0]||null};
+const origin=()=>{const r=view.getBoundingClientRect();return{x:r.left,y:r.top}},elOf=(i,row=0)=>{const l=[...world.querySelectorAll(`[data-id="${i}"]`)];return l.find(e=>rowOf(e)===row)||l[0]||null};
 const paint=c=>!c||c==='none'?'':TOKENS.some(t=>t[0]===c)?`var(--${c})`:c,ic=n=>GLYPH[n]||'<rect x="4" y="4" width="16" height="16" rx="3"/>';
 const flagsOf=row=>row?Object.keys(row).filter(k=>row[k]===1||row[k]===true):[];
 const val=(n,k,x)=>{const own=x?.row._own?.[n.id];if(own&&k in own)return own[k];if(n.when&&x)for(const f of x.flags)if(n.when[f]&&k in n.when[f])return n.when[f][k];return n[k]};
@@ -22,8 +22,8 @@ function render(n,up,x){
   else for(const c of n.children){const k=render(c,n,x);if(k)e.append(k)}}
  if(n.css)s.cssText+=';'+String(n.css).replace(/[<>{}]/g,'');return e}
 function shell(n){const w=el('div','top'+(n.star?' star':''));w.dataset.top=n.id;w.style.left=(n.x||0)+'px';w.style.top=(n.y||0)+'px';const e=render({...n,x:0,y:0,pin:'l'},null,null);if(e){e.style.position='relative';e.style.left=e.style.top='';w.append(e)}return w}
-function draw(){document.documentElement.className=dark?'dark':'';world.textContent='';for(const n of page.nodes)if(visible(n))world.append(shell(n));marks()}
-function redraw(i){const n=rootOf(i),o=world.querySelector(`[data-top="${n.id}"]`);if(o)o.replaceWith(shell(n));marks()}
+function draw(){mirror();document.documentElement.className=dark?'dark':'';world.textContent='';for(const n of page.nodes)if(visible(n))world.append(shell(n));marks()}
+function redraw(i){mirror();const n=rootOf(i),o=world.querySelector(`[data-top="${n.id}"]`);if(o)o.replaceWith(shell(n));marks()}
 const refresh=()=>{draw();panels()};
 
 // Everything around the design: names, selection, handles, guides, comments. Drawn in screen units.
@@ -34,10 +34,10 @@ function marks(){over.textContent='';if(!page)return;over.classList.toggle('link
  for(const n of page.nodes){if(!visible(n))continue;const r=rect(n.id);if(!r||r.x+r.w<-50||r.y>view.clientHeight+50)continue;const e=el('div','name'+(sel.includes(n.id)?' on':''),over);e.dataset.name=n.id;e.style.left=r.x+'px';e.style.top=r.y+'px';el('span','',e).textContent=(n.star?'★ ':'')+n.name;e.style.maxWidth=Math.max(60,r.w+80)+'px';
   const l=n.of?versions(n.of):[];if(l.length>1){const k=l.indexOf(n);for(const[t,d]of[['‹',-1],['›',1]]){const b=el('b',l[k+d]?'':'off',e);b.textContent=t;b.dataset.flip=d;if(d<0)el('i','',e).textContent=`v${k+1} of ${l.length}`}}}
  if(hot&&!sel.includes(hot.id)){const r=rect(hot.id,hot.row);if(r)box('hover-on'+(linked(hot.id)?' linked':''),r)}
- for(const i of sel){const n=node(i),all=world.querySelectorAll(`[data-id="${i}"]`);all.forEach((e,k)=>{if(all.length>1&&k!==selRow){const r=rect(i,k);box('twin',r)}});const r=rect(i,selRow);if(!r)continue;box('pick',r);const up=upOf(i);if(flows(up)&&sel.length===1){const u=rect(up.id,selRow);if(u)box('up',u)}
-  if(sel.length===1&&!n.lock&&!(drag&&drag.on&&drag.k==='move')){for(const h of ['n','s','w','e','nw','ne','sw','se']){const x=h.includes('w')?0:h.includes('e')?1:.5,y=h.includes('n')?0:h.includes('s')?1:.5,b=el('div','h '+h+(h.length===1?' edge':''),over);b.dataset.h=h;if(h.length===1){const v=h==='e'||h==='w';Object.assign(b.style,{left:r.x+(v?x*r.w-4:4)+'px',top:r.y+(v?4:y*r.h-4)+'px',width:(v?8:Math.max(0,r.w-8))+'px',height:(v?Math.max(0,r.h-8):8)+'px'})}else{b.style.left=r.x+x*r.w+'px';b.style.top=r.y+y*r.h+'px'}}
+ for(const i of sel){const n=node(i),all=world.querySelectorAll(`[data-id="${i}"]`);if(state!=='_own'){all.forEach(e=>{const k=rowOf(e);if(all.length>1&&!rowsOf(i).includes(k))box('twin',rect(i,k))});for(const j of alike(i))if(!sel.includes(j))world.querySelectorAll(`[data-id="${j}"]`).forEach(e=>box('twin',rect(j,rowOf(e))))}for(const k of rowsOf(i))if(k!==selRow){const r=rect(i,k);if(r)box('pick',r)}const r=rect(i,selRow);if(!r)continue;box('pick',r);const up=upOf(i);if(flows(up)&&pickCount()===1){const u=rect(up.id,selRow);if(u)box('up',u)}
+  if(pickCount()===1&&!n.lock&&!(drag&&drag.on&&drag.k==='move')){for(const h of ['n','s','w','e','nw','ne','sw','se']){const x=h.includes('w')?0:h.includes('e')?1:.5,y=h.includes('n')?0:h.includes('s')?1:.5,b=el('div','h '+h+(h.length===1?' edge':''),over);b.dataset.h=h;if(h.length===1){const v=h==='e'||h==='w';Object.assign(b.style,{left:r.x+(v?x*r.w-4:4)+'px',top:r.y+(v?4:y*r.h-4)+'px',width:(v?8:Math.max(0,r.w-8))+'px',height:(v?Math.max(0,r.h-8):8)+'px'})}else{b.style.left=r.x+x*r.w+'px';b.style.top=r.y+y*r.h+'px'}}
    const t=el('div','size',over);t.textContent=Math.round(r.w/cam.z)+' × '+Math.round(r.h/cam.z);t.style.left=r.x+r.w/2+'px';t.style.top=r.y+r.h+8+'px'}}
- if(sel.length>1){const l=sel.map(i=>rect(i,selRow)).filter(Boolean);if(l.length){const x=Math.min(...l.map(r=>r.x)),y=Math.min(...l.map(r=>r.y));box('pick many',{x,y,w:Math.max(...l.map(r=>r.x+r.w))-x,h:Math.max(...l.map(r=>r.y+r.h))-y})}}
+ if(pickCount()>1){const l=sel.flatMap(i=>rowsOf(i).map(r=>rect(i,r))).filter(Boolean);if(l.length){const x=Math.min(...l.map(r=>r.x)),y=Math.min(...l.map(r=>r.y));box('pick many',{x,y,w:Math.max(...l.map(r=>r.x+r.w))-x,h:Math.max(...l.map(r=>r.y+r.h))-y})}}
  for(const g of guides){const e=box(g.t==='gap'?'gap '+g.d:'guide',g);if(g.n!==undefined)el('span','',e).textContent=g.n}
  if(drop)box('drop',drop);if(band)box('band',band);pins()}
 const place=()=>{world.style.transform=`translate(${cam.x}px,${cam.y}px) scale(${cam.z})`;cams[page.id]=cam;try{localStorage.cams=JSON.stringify(cams)}catch{}const z=$('#zoom');if(z)z.textContent=Math.round(cam.z*100)+'%';marks()};
