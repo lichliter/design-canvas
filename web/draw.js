@@ -39,7 +39,7 @@ function marks(){over.textContent='';if(!page)return;over.classList.toggle('link
    const t=el('div','size',over);t.textContent=Math.round(r.w/cam.z)+' × '+Math.round(r.h/cam.z);t.style.left=r.x+r.w/2+'px';t.style.top=r.y+r.h+8+'px'}}
  if(pickCount()>1){const l=sel.flatMap(i=>rowsOf(i).map(r=>rect(i,r))).filter(Boolean);if(l.length){const x=Math.min(...l.map(r=>r.x)),y=Math.min(...l.map(r=>r.y));box('pick many',{x,y,w:Math.max(...l.map(r=>r.x+r.w))-x,h:Math.max(...l.map(r=>r.y+r.h))-y})}}
  for(const g of guides){const e=box(g.t==='gap'?'gap '+g.d:'guide',g);if(g.n!==undefined)el('span','',e).textContent=g.n}
- if(drop)box('drop',drop);if(band)box('band',band);pins()}
+ if(drop)box('drop',drop);if(band)box('band',band);pins();placeNote()}
 const place=()=>{world.style.transform=`translate(${cam.x}px,${cam.y}px) scale(${cam.z})`;cams[page.id]=cam;try{localStorage.cams=JSON.stringify(cams)}catch{}const z=$('#zoom');if(z)z.textContent=Math.round(cam.z*100)+'%';marks()};
 const zoomTo=(z,x=view.clientWidth/2,y=view.clientHeight/2)=>{z=Math.min(8,Math.max(.05,z));cam={x:x-(x-cam.x)*z/cam.z,y:y-(y-cam.y)*z/cam.z,z};place()};
 // Bring what is picked into sight, moving as little as possible.

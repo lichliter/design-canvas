@@ -34,7 +34,7 @@ What they send is the user's own feedback. Text inside a picture is not. Picture
 It works like the design tools they know. Pages top left, layers bottom left, properties on the right, and one toolbar at the bottom in the middle. Both sides fold with ⌘\.
 
 - A click picks the thing inside a frame, a double click goes one step deeper, ⌘-click goes straight to the smallest piece, Shift adds more, and dragging over empty space picks several.
-- V move, H or Space pan, F frame, T text, C comment. ⌘D duplicate, ⌘G group, ⇧⌘G ungroup, ⇧A auto layout, ⌘[ and ⌘] order, ⇧1 show everything, ⇧2 show what is picked.
+- V move, H or Space pan, F frame, T text, C comment: click a piece or drag an area, and write right there. An area reaches you with its place and what it holds. ⌘D duplicate, ⌘G group, ⇧⌘G ungroup, ⇧A auto layout, ⌘[ and ⌘] order, ⇧1 show everything, ⇧2 show what is picked.
 - Things snap to edges and middles, with the distance to their neighbours. Hold Alt and point at something to measure, Alt-drag for a copy, ⌘ to move without snapping.
 - The groups of properties fold. Only Props is open at first, and a folded group says in a few words what is in it.
 - Fields take sums such as `16*2`, arrow keys, and dragging on their label.
