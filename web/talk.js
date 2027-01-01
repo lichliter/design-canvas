@@ -69,8 +69,8 @@ async function listen(){try{const s=await(await fetch('status')).json();listenin
   if(design!==s.design&&!busy&&ready){clearTimeout(saving);await put();location.reload();return}}catch{}setTimeout(listen,2500)}
 (async()=>{let s=null,ok=true;try{dark=!!localStorage.dark;hiding=JSON.parse(localStorage.sides||'null')||(innerWidth<900?{left:true,right:true}:{});cams=JSON.parse(localStorage.cams||'{}')}catch{}
  try{const r=await fetch('board');if(!r.ok)throw 0;s=await r.json()}catch{ok=false;say('Couldn’t load your board. Reload to try again.')}
- doc={pages:s?.pages||PAGES()};seen=s?.seen||[];comments=s?.comments||[];shown=s?.shown||{};heard=s?.heard||0;index();base=s?.base||flat();
+ doc={pages:s?.pages||PAGES()};seen=[...(s?.seen||[])];comments=s?.comments||[];shown=s?.shown||{};heard=s?.heard||0;index();base=s?.base||flat();
  for(const x of EXTRA){const n=x.node();if(seen.includes(n.id)||IX.has(n.id))continue;let p=doc.pages.find(p=>p.id===x.page||p.name===x.page);if(!p)doc.pages.push(p={id:uid(),name:x.page,nodes:[]});p.nodes.push(n);seen.push(n.id);if(n.of)delete shown[n.of];index();const f=flat();(function w(m){base[m.id]=f[m.id];(m.children||[]).forEach(w)})(n)}
- comments=comments.filter(m=>!m.id||IX.has(m.id));comments.forEach(keyed);const want=decodeURIComponent(location.hash.slice(1)).toLowerCase().replaceAll('-',' ');page=doc.pages.find(p=>p.name.toLowerCase()===want)||doc.pages.find(p=>p.id===s?.page)||doc.pages[0];ready=ok;
+ comments=comments.filter(m=>!m.id||IX.has(m.id));comments.forEach(keyed);const want=decodeURIComponent(location.hash.slice(1)).toLowerCase().replaceAll('-',' ');page=doc.pages.find(p=>p.name.toLowerCase()===want)||doc.pages.find(p=>p.id===s?.page)||doc.pages[0];ready=ok;if(seen.length>(s?.seen||[]).length||!s)save();
  draw();panels();if(cams[page.id]){cam=cams[page.id];place()}else start();try{if(sessionStorage.answer)answer(sessionStorage.answer)}catch{}document.fonts?.ready.then(()=>marks());listen()})();
 addEventListener('hashchange',()=>{const w=decodeURIComponent(location.hash.slice(1)).toLowerCase().replaceAll('-',' '),p=doc.pages.find(p=>p.name.toLowerCase()===w);if(p)goPage(p.id)});
