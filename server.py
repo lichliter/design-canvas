@@ -29,7 +29,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if BOARD.exists() and (not kept or time.time() - kept[-1].stat().st_mtime > 300):
             (HISTORY / time.strftime("%m%d-%H%M%S.json")).write_text(BOARD.read_text())
             for old in kept[:-60]: old.unlink()
-        temp = BOARD.with_suffix(".tmp"); temp.write_text(data); os.replace(temp, BOARD)
+        temp = BOARD.with_suffix(f".{time.time_ns()}.tmp"); temp.write_text(data); os.replace(temp, BOARD)
         self.send_response(204); self.end_headers()
     def do_POST(self):
         size = int(self.headers.get("Content-Length", 0))
