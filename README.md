@@ -31,7 +31,7 @@ Open http://localhost:8123. It saves by itself.
 Give your agent [SKILL.md](SKILL.md). It explains how to put your own screens on the board in `web/start.js`, and how to listen and answer:
 
 ```
-python3 talk.py wait                   # prints your comments and changes when you press Send
+python3 talk.py wait                   # prints your comments and changes as you comment or press Send
 python3 talk.py say "Names are at 14"  # shows an answer on the board
 ```
 

@@ -1,5 +1,5 @@
 """Talk with the user through the board.
-  talk.py wait                           blocks until they press Send, then prints what they sent
+  talk.py wait                           blocks until they comment or press Send, then prints it
   talk.py say "text"                     a short answer for everything. It closes the comments they sent
   talk.py reply KEY "text"               answers in one comment, which stays open. KEY is in [brackets] in what wait prints
   talk.py comment "PLACE" "text"         your own comment on a piece
@@ -12,7 +12,8 @@ def wait(hours=1.9):
     DONE.mkdir(parents=True, exist_ok=True); end = time.time() + hours * 3600
     while time.time() < end:
         (ROOT / "listening").touch()
-        if new := sorted(INBOX.glob("*.json")):
+        # Comments come one by one. Wait for a short pause, so a few in a row arrive together.
+        if (new := sorted(INBOX.glob("*.json"))) and time.time() - new[-1].stat().st_mtime > 8:
             for file in new:
                 data = json.loads(file.read_text())
                 for c in data.get("comments", []):
