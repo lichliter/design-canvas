@@ -2,6 +2,7 @@
 const TOKENS=[['paper','Paper'],['soft','Soft'],['line','Line'],['ink','Ink'],['text','Softer ink'],['muted','Muted'],['accent','Accent'],['lamp','Warm']];
 const SHADOW={soft:'0 1px 2px #0000000f,0 2px 8px #0000000d',lift:'0 1px 2px #00000012,0 8px 24px #0000001a',float:'0 2px 4px #00000014,0 20px 60px #00000033'};
 let made=0;const node_=(type,name,p,children)=>({id:p.id||'s'+(++made),type,name,...p,...(children?{children}:{})});
+const Live=(name,src,p={})=>node_('live',name,{src,...p});
 const F=(name,p={},children=[])=>node_('frame',name,p,children),T=(name,p={})=>node_('text',name,{size:16,weight:400,color:'ink',w:'hug',h:'hug',...p}),I=(icon,p={})=>node_('icon',icon,{icon,size:18,color:'muted',...p}),P=(name,src,p={})=>node_('image',name,{src,...p}),L=(name,rows,row,p={})=>node_('list',name,{rows,...p},[row]);
 const ROWS=[
  {title:'Book the meeting room',note:'Ask for the one with the window',time:'9:30',today:1},
