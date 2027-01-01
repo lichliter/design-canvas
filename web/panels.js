@@ -154,7 +154,9 @@ function controls(){ctl.textContent='';const line=()=>el('i','',ctl);[['move','M
  line();const u=unread().length,c=button(u?`Comments, ${u} unread`:'Comments',showStream,{icon:'talks',cls:'talks'+(u?' new':'')});ctl.append(c);const n=comments.reduce((t,m)=>t+unsent(m).length,0),s=button(n?`Send ${n}`:'Send changes',send,{cls:'send',off:!waiting()});s.id='send';s.title='Send what you changed by hand. Comments go out by themselves';ctl.append(s)}
 const panels=()=>{drawPages();drawTree();drawProps();controls();showSides()};
 function showSides(){for(const s of ['left','right']){document.body.classList.toggle('no-'+s,!!hiding[s])}try{localStorage.sides=JSON.stringify(hiding)}catch{}}
-function side(s){hiding[s]=!hiding[s];showSides();marks()}function sides(){const h=!(hiding.left&&hiding.right);hiding={left:h,right:h};showSides();marks()}
+// The canvas stays where it is on the screen when the left side folds, so nothing jumps under the pointer.
+function still(f){const x=origin().x;f();showSides();cam.x+=x-origin().x;place();marks()}
+function side(s){still(()=>hiding[s]=!hiding[s])}function sides(){const h=!(hiding.left&&hiding.right);still(()=>hiding={left:h,right:h})}
 document.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>side(b.dataset.side));
 // Drag the line between two panels, and the edge of a dock.
 document.querySelectorAll('.split').forEach(s=>{const v=s.classList.contains('v');let d=null;s.onpointerdown=e=>{e.preventDefault();s.setPointerCapture(e.pointerId);const a=v?s.parentNode:s.previousElementSibling;d={a,p:v?e.clientX:e.clientY,z:v?a.offsetWidth:a.offsetHeight}};s.onpointermove=e=>{if(!d)return;if(v){const k=s.parentNode.id==='right'?-1:1;d.a.style.width=Math.min(480,Math.max(200,d.z+k*(e.clientX-d.p)))+'px'}else{d.a.style.flex='0 0 '+Math.max(64,Math.min(d.a.parentNode.offsetHeight-120,d.z+e.clientY-d.p))+'px'}marks()};s.onpointerup=()=>d=null});
