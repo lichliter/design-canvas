@@ -39,7 +39,7 @@ view.addEventListener('pointerdown',e=>{if(e.target.isContentEditable||e.target.
  drag=root?{...s,k:'band',add:[],up:node(i),keep:i}:{...s,k:'move',hit:i,P}});
 view.addEventListener('pointermove',e=>{if(points.has(e.pointerId))points.set(e.pointerId,[e.clientX,e.clientY]);
  if(pinch&&points.size===2){const[a,b]=[...points.values()],x=(a[0]+b[0])/2,y=(a[1]+b[1])/2,o=origin();cam.x+=x-pinch.x;cam.y+=y-pinch.y;pinch.x=x;pinch.y=y;return zoomTo(pinch.z*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d,x-o.x,y-o.y)}
- if(!drag){if(e.pointerType==='touch'||tool==='hand')return;const P=pathAt(e),nm=e.target.closest('.name'),deep=e.metaKey||e.ctrlKey||tool==='comment',i=nm?nm.dataset.name:e.shiftKey&&!deep?chooseMore(P):choose(P,deep);if(hot?.id!==i||hot?.row!==P.row||measure!==e.altKey){hot=i?{id:i,row:P.row}:null;measure=e.altKey;guides=measure&&sel.length&&hot&&hot.id!==sel[0]?between():[];marks();treeHot()}return}
+ if(!drag){if(e.pointerType==='touch'||tool==='hand')return;under=e.target.closest?.('#world [data-id]')||view;if(e.altKey&&sel.length)return measureNow(e.metaKey||e.ctrlKey);const P=pathAt(e),nm=e.target.closest('.name'),deep=e.metaKey||e.ctrlKey||tool==='comment',i=nm?nm.dataset.name:e.shiftKey&&!deep?chooseMore(P):choose(P,deep);if(hot?.id!==i||hot?.row!==P.row||measure){hot=i?{id:i,row:P.row}:null;measure=false;guides=[];marks();treeHot()}return}
  const dx=e.clientX-drag.px,dy=e.clientY-drag.py;if(!drag.on&&Math.hypot(dx,dy)<4)return;
  if(drag.k==='pan'){drag.on=true;cam.x=drag.cam.x+dx;cam.y=drag.cam.y+dy;return place()}
  const o=origin();
@@ -64,7 +64,16 @@ function gapsOf(q,lines){const out=[],up=lines.find(o=>o.up),l=lines.filter(o=>!
  const L=max(row.filter(o=>o.x+o.w<=q.x+.5),o=>o.x+o.w),R=max(row.filter(o=>o.x>=q.x+q.w-.5),o=>-o.x),T=max(col.filter(o=>o.y+o.h<=q.y+.5),o=>o.y+o.h),B=max(col.filter(o=>o.y>=q.y+q.h-.5),o=>-o.y);
  const h=(a,b)=>{const n=Math.round(b-a);if(n>0&&n<600)out.push({...S({x:a,y:my,w:b-a,h:0}),t:'gap',d:'x',n})},v=(a,b)=>{const n=Math.round(b-a);if(n>0&&n<600)out.push({...S({x:mx,y:a,w:0,h:b-a}),t:'gap',d:'y',n})};
  if(L)h(L.x+L.w,q.x);else if(up)h(up.x,q.x);if(R)h(q.x+q.w,R.x);else if(up)h(q.x+q.w,up.x+up.w);if(T)v(T.y+T.h,q.y);else if(up)v(up.y,q.y);if(B)v(q.y+q.h,B.y);else if(up)v(q.y+q.h,up.y+up.h);return out}
-function between(){const a=boxIn(sel[0],null),b=boxIn(hot.id,null,hot.row),into=inside(sel[0],hot.id);return gapsOf(a,[{...b,up:into}])}
+// Alt measures through frames. Over something else: the distance to the biggest piece there that doesn't hold what is picked, or to what is inside it when the two touch. With ⌘ to the smallest piece. Over what is picked: to the nearest things on every side.
+let under=null;
+const boxOf=e=>{const a=e.getBoundingClientRect(),o=origin(),r=Math.round;return{x:r((a.left-o.x-cam.x)/cam.z),y:r((a.top-o.y-cam.y)/cam.z),w:r(a.width/cam.z),h:r(a.height/cam.z)}},holder=e=>{const p=e.parentElement?.closest('[data-id]');return p&&world.contains(p)?p:null},piecesIn=e=>[...e.querySelectorAll('[data-id]')].filter(c=>holder(c)===e);
+const seeThrough=e=>holds(node(e.dataset.id))&&!e.style.background&&!e.style.boxShadow;
+function between(deep){const E=elOf(sel[0],selRow);if(!E||!under||!world.contains(under)&&under!==view)return{g:[]};const q=boxOf(E),T=under===view?null:under;
+ if(!T||T===E||E.contains(T)){const l=[],add=c=>{const b=boxOf(c),clear=seeThrough(c),kids=piecesIn(c);if(!b.w||!b.h||clear&&!kids.length)return;const ox=b.x<q.x+q.w&&b.x+b.w>q.x,oy=b.y<q.y+q.h&&b.y+b.h>q.y,near=ox&&(Math.abs(b.y+b.h-q.y)<1||Math.abs(b.y-q.y-q.h)<1)||oy&&(Math.abs(b.x+b.w-q.x)<1||Math.abs(b.x-q.x-q.w)<1);if(clear&&(near||ox&&oy))kids.forEach(add);else if(!(ox&&oy))l.push(b)};
+  let a=E,p;while(p=holder(a)){piecesIn(p).forEach(c=>c!==a&&add(c));a=p}return{g:gapsOf(q,a===E?l:[...l,{...boxOf(a),up:true}])}}
+ const path=[];for(let e=T;e;e=holder(e))path.unshift(e);const k=path.findIndex(e=>!e.contains(E));if(k<0)return{g:gapsOf(q,[{...boxOf(T),up:true}]),e:T};
+ for(const e of deep?[T]:path.slice(k)){const g=gapsOf(q,[boxOf(e)]);if(g.length||e===T)return{g,e}}}
+function measureNow(deep){measure=true;const m=between(deep);guides=m.g;hot=m.e?{id:m.e.dataset.id,row:rowOf(m.e)}:null;marks();treeHot()}
 function move(dx,dy,e){if(!drag.b)return;if(e.shiftKey){if(Math.abs(dx)>Math.abs(dy))dy=0;else dx=0}dx=Math.round(dx);dy=Math.round(dy);const flow=drag.was.every(w=>w.flow);guides=[];drop=null;
  const at=containerAt(e,drag.ids),home=upOf(drag.ids[0]),top=!home;drag.to=null;
  // Loose frames stay loose. Use the tree to put one inside another.
@@ -103,8 +112,11 @@ function setTool(t){tool=t;view.dataset.tool=t;controls()}
 function nudge(x,y){const ids=topmost(sel).filter(i=>!node(i).lock);if(!ids.length)return;const f=ids.length===1&&flows(upOf(ids[0]))&&!node(ids[0]).abs;if(f){const up=upOf(ids[0]);if(up.type==='list')return;return order(up.layout==='row'?Math.sign(x):Math.sign(y))}change(()=>ids.forEach(i=>{const n=node(i),p=n.pin||'l';if(flows(upOf(i))&&!n.abs)return;n.y=(n.y||0)+y;if(p!=='r')n.x=(n.x||0)+x;if(p!=='l')n.r=(n.r||0)-x}))}
 addEventListener('keydown',e=>{const t=e.target,c=e.metaKey||e.ctrlKey,k=e.key.toLowerCase(),stop=()=>e.preventDefault();if(t.isContentEditable||/^(TEXTAREA|INPUT|SELECT)$/.test(t.tagName)){if(c&&k==='\\'){stop();sides()}return}
  if(e.key===' '){space=true;view.classList.add('hand');return stop()}
+ if(c&&k==='o'){stop();return outline()}
+ if(c&&k==='.'){stop();return sides()}
  if(c){const f={z:()=>e.shiftKey?redo():undo(),d:duplicate,c:copy,x:()=>{copy();remove()},v:paste,g:()=>e.shiftKey?ungroup():group(false),a:()=>{const n=node(sel[0]),l=n?siblings(n.id):page.nodes;sel=l.map(x=>x.id);refresh()},']':()=>order(1),'[':()=>order(-1),'\\':sides,'0':()=>zoomTo(1),'=':()=>zoomTo(cam.z*1.25),'+':()=>zoomTo(cam.z*1.25),'-':()=>zoomTo(cam.z/1.25)}[k];if(f){stop();f()}return}
  const one=sel.length===1?node(sel[0]):null;
+ if(e.shiftKey&&k==='o'){stop();return outline()}
  if(e.shiftKey&&k==='a'){stop();return one&&one.type==='frame'&&!flows(one)?change(()=>setLayout(one,flowGuess(one))):group(true)}
  if(e.shiftKey&&(e.code==='Digit1'||e.code==='Digit2')){stop();return fit(e.code==='Digit2'?sel:null)}
  if(e.key==='Escape'){stop();if(tool!=='move')return setTool('move');const u=one&&upOf(one.id);return pickOnly(u?.type==='list'?u.id:u?.id,selRow)}
@@ -114,6 +126,6 @@ addEventListener('keydown',e=>{const t=e.target,c=e.metaKey||e.ctrlKey,k=e.key.t
  const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(m){stop();const q=e.shiftKey?8:1;return nudge(m[0]*q,m[1]*q)}
  const s={v:'move',h:'hand',f:'frame',t:'text',c:'comment'}[k];if(s&&!e.altKey)setTool(s)});
 const flowGuess=n=>{const c=copyOf(n);c.children=[...n.children];const b=n.children.map(x=>boxIn(x.id,n));flowOf(c,b);return c.layout};
-addEventListener('keyup',e=>{if(e.key===' '){space=false;view.classList.remove('hand')}if(e.key==='Alt'&&!drag){measure=false;guides=[];marks()}});addEventListener('blur',()=>{space=false;view.classList.remove('hand')});new ResizeObserver(()=>page&&marks()).observe(view);
+addEventListener('keydown',e=>{if((e.key==='Alt'||e.altKey&&e.key==='Meta')&&!drag&&sel.length&&under&&!document.activeElement?.isContentEditable)measureNow(e.metaKey||e.ctrlKey)});addEventListener('keyup',e=>{if(e.key===' '){space=false;view.classList.remove('hand')}if(e.key==='Alt'&&!drag){measure=false;guides=[];marks()}});addEventListener('blur',()=>{space=false;view.classList.remove('hand')});new ResizeObserver(()=>page&&marks()).observe(view);
 // ⌘D also works while a field has the cursor, before the browser makes a bookmark of it.
 addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='d'){e.preventDefault();e.stopPropagation();document.activeElement?.blur?.();duplicate()}},true);

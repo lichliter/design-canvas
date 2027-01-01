@@ -22,7 +22,7 @@ function render(n,up,x){
   else for(const c of n.children){const k=render(c,n,x);if(k)e.append(k)}}
  if(n.css)s.cssText+=';'+String(n.css).replace(/[<>{}]/g,'');return e}
 function shell(n){const w=el('div','top'+(n.star?' star':''));w.dataset.top=n.id;w.style.left=(n.x||0)+'px';w.style.top=(n.y||0)+'px';const e=render({...n,x:0,y:0,pin:'l'},null,null);if(e){e.style.position='relative';e.style.left=e.style.top='';w.append(e)}return w}
-function draw(){mirror();document.documentElement.className=dark?'dark':'';world.textContent='';for(const n of page.nodes)world.append(shell(n));marks()}
+function draw(){mirror();document.documentElement.className=dark?'dark':'';world.textContent='';world.classList.toggle('lines',lines_());for(const n of page.nodes)world.append(shell(n));marks()}
 function redraw(i){mirror();const n=rootOf(i),o=world.querySelector(`[data-top="${n.id}"]`);if(o)o.replaceWith(shell(n));marks()}
 const refresh=()=>{draw();panels()};
 
@@ -39,7 +39,9 @@ function marks(){over.textContent='';if(!page)return;over.classList.toggle('link
  if(pickCount()>1){const l=sel.flatMap(i=>rowsOf(i).map(r=>rect(i,r))).filter(Boolean);if(l.length){const x=Math.min(...l.map(r=>r.x)),y=Math.min(...l.map(r=>r.y));box('pick many',{x,y,w:Math.max(...l.map(r=>r.x+r.w))-x,h:Math.max(...l.map(r=>r.y+r.h))-y})}}
  for(const g of guides){const e=box(g.t==='gap'?'gap '+g.d:'guide',g);if(g.n!==undefined)el('span','',e).textContent=g.n}
  if(drop)box('drop',drop);if(band)box('band',band);pins();placeNote()}
-const place=()=>{world.style.transform=`translate(${cam.x}px,${cam.y}px) scale(${cam.z})`;cams[page.id]=cam;try{localStorage.cams=JSON.stringify(cams)}catch{}const z=$('#zoom');if(z)z.textContent=Math.round(cam.z*100)+'%';marks()};
+// Outlines: the edge of every frame and piece, without colours. Kept in this browser, as light and dark are.
+const lines_=()=>{try{return!!localStorage.lines}catch{return false}},outline=()=>{try{localStorage.lines=lines_()?'':1}catch{}refresh()};
+const place=()=>{world.style.setProperty('--hair',1/cam.z+'px');world.style.transform=`translate(${cam.x}px,${cam.y}px) scale(${cam.z})`;cams[page.id]=cam;try{localStorage.cams=JSON.stringify(cams)}catch{}const z=$('#zoom');if(z)z.textContent=Math.round(cam.z*100)+'%';marks()};
 const zoomTo=(z,x=view.clientWidth/2,y=view.clientHeight/2)=>{z=Math.min(8,Math.max(.05,z));cam={x:x-(x-cam.x)*z/cam.z,y:y-(y-cam.y)*z/cam.z,z};place()};
 // Bring what is picked into sight, moving as little as possible.
 function reveal(){const l=sel.map(i=>rect(i,selRow)).filter(Boolean);if(!l.length)return;const m=48,x=Math.min(...l.map(r=>r.x)),y=Math.min(...l.map(r=>r.y)),X=Math.max(...l.map(r=>r.x+r.w)),Y=Math.max(...l.map(r=>r.y+r.h)),W=view.clientWidth,H=view.clientHeight-40,go=(a,b,s)=>b-a>s-2*m?(a>s-160?m-a:0):a<m?m-a:b>s-m?s-m-b:0,dx=go(x,X,W),dy=go(y,Y,H);if(dx||dy){cam.x+=dx;cam.y+=dy;place()}}
