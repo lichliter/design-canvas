@@ -1,7 +1,7 @@
 // Comments, Send, and hearing back.
 const tidy=t=>String(t??'').replace(/\s+/g,' ').trim().slice(0,60);
-function where(i,row){const x=IX.get(i);if(!x)return'Something that is gone';const l=chain(i).filter((n,k,a)=>!(k&&k<a.length-1&&(n.type==='list'||a[k-1]?.type==='list'))),lst=listOf(i),r=lst?.rows[row],top=l[0],v=top.of?versions(top.of):[];
- return[x.page.name,...l.map((n,k)=>(n.name||tidy(n.text)||n.type)+(!k&&v.length>1?' v'+(v.indexOf(n)+1):''))].join(' › ')+(r&&lst.rows.length>1?` (row ${row+1}, “${tidy(r.subject||r.title||Object.values(r).find(z=>typeof z==='string'))}”)`:'')}
+function where(i,row){const x=IX.get(i);if(!x)return'Something that is gone';const l=chain(i).filter((n,k,a)=>!(k&&k<a.length-1&&(n.type==='list'||a[k-1]?.type==='list'))),lst=listOf(i),r=lst?.rows[row];
+ return[x.page.name,...l.map((n,k)=>(n.name||tidy(n.text)||n.type))].join(' › ')+(r&&lst.rows.length>1?` (row ${row+1}, “${tidy(r.subject||r.title||Object.values(r).find(z=>typeof z==='string'))}”)`:'')}
 // A comment is a thread: who wrote what, and whether it was sent, read and resolved.
 const linesOf=m=>[m,...(m.more||[])],unsent=m=>linesOf(m).filter(l=>l.by!=='ai'&&!l.sent),unread=()=>comments.filter(m=>m.unread&&!m.done),keyed=m=>{m.key||=uid().slice(-4);m.t||=Date.now();return m};
 // A reaction says enough when no words are needed. The AI's goes on the user's last words, the user's on the AI's.
@@ -19,12 +19,12 @@ function stream(){const at=m=>m.t||0,l=[...comments].sort((a,b)=>!!b.unread-!!a.
  if(unread().length)h.append(button('Mark all as read',()=>{comments.forEach(m=>delete m.unread);save();refresh()}));open.forEach(m=>thread(m,props));if(!open.length)el('p','',props).textContent='Nothing open.';
  if(old.length){const s=sect('Resolved',String(old.length));old.slice(0,40).forEach(m=>thread(m,s))}}
 function showStream(){closeNote();sel=[];state='';if(hiding.right)side('right');refresh();props.scrollTop=0}
-function goThread(m){closeNote();const top=node(m.id)&&rootOf(m.id);if(!top)return;if(page.id!==IX.get(m.id).page.id)goPage(IX.get(m.id).page.id);if(top.of&&!visible(top)){shown[top.of]=top.v;refresh()}
+function goThread(m){closeNote();const top=node(m.id)&&rootOf(m.id);if(!top)return;if(page.id!==IX.get(m.id).page.id)goPage(IX.get(m.id).page.id);
  const r=spotOf(m),W=view.clientWidth,H=view.clientHeight;if(r&&(r.x<40||r.y<40||r.x+Math.min(r.w,W/2)>W-40||r.y+Math.min(r.h,H/2)>H-90)){cam.x+=W/2-r.x-Math.min(r.w,W)/2;cam.y+=H/2-r.y-Math.min(r.h,H)/2;place()}openNote(m)}
 // A comment written right where it belongs: on a piece, or on an area dragged with the comment tool.
 let note=null;
 function areaNote(a,b){const r={x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(a.x-b.x),h:Math.abs(a.y-b.y)},cx=r.x+r.w/2,cy=r.y+r.h/2,far=o=>Math.hypot(Math.max(o.x-cx,0,cx-o.x-o.w),Math.max(o.y-cy,0,cy-o.y-o.h));
- const top=page.nodes.filter(visible).map(n=>({n,b:boxIn(n.id,null)})).sort((p,q)=>far(p.b)-far(q.b))[0];if(!top)return null;
+ const top=page.nodes.map(n=>({n,b:boxIn(n.id,null)})).sort((p,q)=>far(p.b)-far(q.b))[0];if(!top)return null;
  return{id:top.n.id,row:0,page:page.id,text:'',area:{x:Math.round(r.x-top.b.x),y:Math.round(r.y-top.b.y),w:Math.round(r.w),h:Math.round(r.h)}}}
 const spotOf=m=>{const r=rect(m.id,m.row);return r&&m.area?{x:r.x+m.area.x*cam.z,y:r.y+m.area.y*cam.z,w:m.area.w*cam.z,h:m.area.h*cam.z}:r};
 // What an area holds, so the words that are sent say more than numbers.
@@ -42,7 +42,7 @@ function closeNote(drop){const n=note;if(!n)return true;note=null;n.d.remove();c
 function placeNote(){if(!note)return;const{m,d}=note,r=node(m.id)&&m.page===page.id&&spotOf(m);d.hidden=!r;d.style.display=r?'':'none';if(!r)return;if((m.area?!note.old||m.done:note.old)&&(r.w||r.h))box('area',r);
  const W=view.clientWidth,H=view.clientHeight,w=d.offsetWidth,h=d.offsetHeight,at=(v,max)=>Math.max(8,Math.min(v,max-8)),right=r.x+r.w+12,left=r.x-w-12,beside=right+w<W-8||left>8;
  d.style.left=(beside?right+w<W-8?right:left:at(r.x,W-w))+'px';d.style.top=(beside?at(r.y,H-h-70):r.y+r.h+12+h<H-78?r.y+r.h+12:at(r.y-h-12,H-h-70))+'px'}
-function pins(){const n={};let num=0;comments.forEach((m,k)=>{if(m.done||!m.id)return;if(m.by!=='ai')num++;if(m.page!==page.id||!node(m.id)||!visible(rootOf(m.id)))return;const r=spotOf(m);if(!r)return;const sent=!unsent(m).length;if(m.area&&(r.w||r.h))box('area'+(sent?' sent':''),r);
+function pins(){const n={};let num=0;comments.forEach((m,k)=>{if(m.done||!m.id)return;if(m.by!=='ai')num++;if(m.page!==page.id||!node(m.id))return;const r=spotOf(m);if(!r)return;const sent=!unsent(m).length;if(m.area&&(r.w||r.h))box('area'+(sent?' sent':''),r);
  const c=m.area?1:n[m.id]=(n[m.id]||0)+1,p=el('div','pin'+(m.by==='ai'?' ai':sent?' sent':'')+(m.unread?' new':''),over);p.dataset.i=k;p.textContent=m.by==='ai'?'AI':num;p.title=m.text;const z=linesOf(m).pop();if(z.re)el('b','',p).textContent=z.re;p.style.left=r.x-20-(c-1)*18+'px';p.style.top=r.y-14+'px'})}
 
 // What changed since the last Send, in words.
@@ -77,8 +77,8 @@ async function listen(){try{const s=await(await fetch('status')).json();listenin
   if(design!==s.design&&!busy&&ready){clearTimeout(saving);await put();location.reload();return}}catch{}setTimeout(listen,2500)}
 (async()=>{let s=null,ok=true;try{dark=!!localStorage.dark;hiding=JSON.parse(localStorage.sides||'null')||(innerWidth<900?{left:true,right:true}:{});cams=JSON.parse(localStorage.cams||'{}')}catch{}
  try{const r=await fetch('board');if(!r.ok)throw 0;s=await r.json()}catch{ok=false;say('Couldn’t load your board. Reload to try again.')}
- doc={pages:s?.pages||PAGES()};seen=[...(s?.seen||[])];comments=s?.comments||[];shown=s?.shown||{};heard=s?.heard||0;index();base=s?.base||flat();
- for(const x of EXTRA){const n=x.node();if(seen.includes(n.id)||IX.has(n.id))continue;let p=doc.pages.find(p=>p.id===x.page||p.name===x.page);if(!p)doc.pages.push(p={id:uid(),name:x.page,nodes:[]});p.nodes.push(n);seen.push(n.id);if(n.of)delete shown[n.of];index();const f=flat();(function w(m){base[m.id]=f[m.id];(m.children||[]).forEach(w)})(n)}
- comments=comments.filter(m=>!m.id||IX.has(m.id));comments.forEach(keyed);const want=decodeURIComponent(location.hash.slice(1)).toLowerCase().replaceAll('-',' ');page=doc.pages.find(p=>p.name.toLowerCase()===want)||doc.pages.find(p=>p.id===s?.page)||doc.pages[0];ready=ok;if(seen.length>(s?.seen||[]).length||!s)save();
- draw();panels();if(cams[page.id]){cam=cams[page.id];place()}else start();try{if(sessionStorage.answer)answer(sessionStorage.answer)}catch{}document.fonts?.ready.then(()=>marks());listen()})();
+ doc={pages:s?.pages||PAGES()};seen=[...(s?.seen||[])];comments=s?.comments||[];heard=s?.heard||0;index();const fresh_=unstack(),moved=fresh_.length;base=s?.base||flat();
+ for(const x of EXTRA){const n=x.node();if(seen.includes(n.id)||IX.has(n.id))continue;let p=doc.pages.find(p=>p.id===x.page||p.name===x.page);if(!p)doc.pages.push(p={id:uid(),name:x.page,nodes:[]});delete n.of;delete n.v;settle(p,n);p.nodes.push(n);seen.push(n.id);fresh_.push(n.id);index();const f=flat();(function w(m){base[m.id]=f[m.id];(m.children||[]).forEach(w)})(n)}
+ comments=comments.filter(m=>!m.id||IX.has(m.id));comments.forEach(keyed);const want=decodeURIComponent(location.hash.slice(1)).toLowerCase().replaceAll('-',' ');page=doc.pages.find(p=>p.name.toLowerCase()===want)||doc.pages.find(p=>p.id===s?.page)||doc.pages[0];ready=ok;if(moved||seen.length>(s?.seen||[]).length||!s)save();
+ draw();panels();if(cams[page.id]){cam=cams[page.id];place()}else start();const here=fresh_.filter(i=>page.nodes.some(n=>n.id===i));if(here.length&&s){if(moved)fit(here);else{sel=here;reveal();sel=[];marks()}}try{if(sessionStorage.answer)answer(sessionStorage.answer)}catch{}document.fonts?.ready.then(()=>marks());listen()})();
 addEventListener('hashchange',()=>{const w=decodeURIComponent(location.hash.slice(1)).toLowerCase().replaceAll('-',' '),p=doc.pages.find(p=>p.name.toLowerCase()===w);if(p)goPage(p.id)});

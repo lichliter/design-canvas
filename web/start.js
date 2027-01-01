@@ -17,6 +17,6 @@ const list=(name,x,p={})=>F(name,{x,y:0,w:402,h:'hug',layout:'col',fill:'paper',
   {w:'fill',h:'hug',rule:'line',ruleL:52,ruleR:20,props:[{k:'today',name:'Today',type:'flag'},{k:'done',name:'Done',type:'flag'},{k:'title',name:'Title',type:'text'},{k:'note',name:'Note',type:'text'},{k:'time',name:'Time',type:'text'}]})]);
 // The board as it starts.
 const PAGES=()=>[{id:'list',name:'List',nodes:[list('Ours today',0,{id:'today'}),list('Play copy',460,{id:'play'})]}];
-// Ideas added later: {page:'list',node:()=>list('Idea',920,{id:'idea-1',of:'idea',v:1})}. Each is added once.
-// A new version keeps `of` and its place, and counts `v` up. Never edit or remove an older one.
+// Ideas added later: {page:'list',node:()=>list('Idea',0,{id:'idea-1',after:'play'})}. Each is added once, to the right of `after`.
+// A change is a new frame beside the last one. Never edit or remove an older one.
 const EXTRA=[];

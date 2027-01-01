@@ -1,6 +1,6 @@
 // The document: pages of nodes. Every change goes through change(), so undo, saving and drawing stay in one place.
 const $=s=>document.querySelector(s),el=(t,c,p)=>{const e=document.createElement(t);if(c)e.className=c;if(p)p.append(e);return e},copyOf=o=>JSON.parse(JSON.stringify(o)),uid=()=>'n'+Date.now().toString(36).slice(-5)+Math.random().toString(36).slice(2,6);
-let doc={pages:[]},page=null,sel=[],selRow=0,state='',past=[],next=[],dark=false,ready=false,seen=[],comments=[],shown={},base={},heard=0,cams={},closed={},hiding={};
+let doc={pages:[]},page=null,sel=[],selRow=0,state='',past=[],next=[],dark=false,ready=false,seen=[],comments=[],base={},heard=0,cams={},closed={},hiding={};
 const IX=new Map();
 function index(){IX.clear();for(const p of doc.pages)(function walk(l,up){for(const n of l){IX.set(n.id,{n,up,page:p});if(n.children)walk(n.children,n)}})(p.nodes,null)}
 const node=i=>IX.get(i)?.n,upOf=i=>IX.get(i)?.up||null,siblings=i=>{const x=IX.get(i);return x?x.up?x.up.children:x.page.nodes:[]},picked=()=>sel.map(node).filter(Boolean);
@@ -27,13 +27,19 @@ function mirror(){if(state==='_own')return;for(const w of watched){const n=node(
    if(state&&turned&&same&&listOf(j)){if(n.when)m.when=copyOf(n.when);else delete m.when}prune(m)}
   w.was=plain(n)}}
 const topmost=l=>l.filter(i=>!l.some(j=>j!==i&&inside(i,j)));
-const versions=of=>page.nodes.filter(n=>n.of===of).sort((a,b)=>a.v-b.v),visible=n=>{if(!n.of)return true;const l=versions(n.of);return(l.find(x=>x.v===shown[n.of])||l[l.length-1])===n};
+// Nothing on a page lies on top of something else when it arrives: it goes to the right of `after`, or to the next free spot.
+const GAP=58,sizeOf=n=>({w:typeof n.w==='number'?n.w:402,h:typeof n.h==='number'?n.h:874});
+function settle(p,n){const a=n.after&&p.nodes.find(o=>o.id===n.after);delete n.after;if(a){n.x=(a.x||0)+sizeOf(a).w+GAP;n.y=a.y||0}n.x??=0;n.y??=0;
+ const s=sizeOf(n);for(let k=0;k<200;k++){const o=p.nodes.find(o=>o!==n&&n.x<(o.x||0)+sizeOf(o).w&&n.x+s.w>(o.x||0)&&n.y<(o.y||0)+sizeOf(o).h&&n.y+s.h>(o.y||0));if(!o)break;n.x=(o.x||0)+sizeOf(o).w+GAP}}
+// Older boards kept versions in one place. Each series gets a row of its own, oldest first. Returns the newest ones.
+function unstack(){const out=[];for(const p of doc.pages){const by={};for(const n of p.nodes)if(n.of)(by[n.of]||=[]).push(n);let y=Math.max(0,...p.nodes.filter(n=>!n.of||by[n.of].length<2).map(n=>(n.y||0)+sizeOf(n).h))+120;
+  for(const l of Object.values(by)){l.sort((a,b)=>a.v-b.v);if(l.length>1){let x=Math.min(0,...p.nodes.map(n=>n.x||0));for(const n of l){n.x=x;n.y=y;x+=sizeOf(n).w+GAP}y+=Math.max(...l.map(n=>sizeOf(n).h))+120;out.push(l[l.length-1].id)}l.forEach(n=>{delete n.of;delete n.v})}}return out}
 
 const snap0=()=>JSON.stringify({doc,page:page.id}),keep=()=>{watch();past.push(snap0());if(past.length>120)past.shift();next=[]};
 function load(j){watched=[];const d=JSON.parse(j);doc=d.doc;page=doc.pages.find(p=>p.id===d.page)||doc.pages[0];index();sel=sel.filter(node)}
 const swap=(a,b)=>{if(!a.length)return;b.push(snap0());load(a.pop());refresh();save()},undo=()=>swap(past,next),redo=()=>swap(next,past);
 const change=f=>{keep();f();index();mirror();sel=sel.filter(node);refresh();save()};
-const pack=()=>JSON.stringify({v:2,pages:doc.pages,page:page.id,seen,comments,shown,base,heard});
+const pack=()=>JSON.stringify({v:2,pages:doc.pages,page:page.id,seen,comments,base,heard});
 let saving;async function put(){const r=await fetch('board',{method:'PUT',headers:{'X-Canvas':'1'},body:pack()});if(!r.ok)throw 0}
 const save=()=>{if(!ready)return;clearTimeout(saving);saving=setTimeout(async()=>{try{await put()}catch{say('Not saved. Check the connection, or reload.');saving=setTimeout(save,5000)}},500)};
 const say=t=>{const s=$('#say');s.textContent=t;s.classList.add('on');clearTimeout(say.t);say.t=setTimeout(()=>s.classList.remove('on'),2400)};
@@ -67,7 +73,7 @@ function duplicate(){let ids=topmost(sel);if(!ids.length)return say('Pick someth
  change(()=>{const l=up?up.children:page.nodes,out=[];let at=Math.max(...ids.map(i=>l.findIndex(n=>n.id===i)));for(const i of ids){const n=renew(copyOf(node(i)));if(step&&!n.abs||step){const p=n.pin||'l';n.y=(n.y||0)+step.y;if(p!=='r')n.x=(n.x||0)+step.x;if(p!=='l')n.r=(n.r||0)-step.x}l.splice(++at,0,n);out.push(n.id)}last=step?{ids:out,from:bs}:null;sel=out});reveal()}
 function nextStep(ids,up,bs){const X=Math.min(...bs.map(b=>b.x)),Y=Math.min(...bs.map(b=>b.y)),W=Math.max(...bs.map(b=>b.x+b.w))-X,H=Math.max(...bs.map(b=>b.y+b.h))-Y;
  if(last&&last.ids.length===ids.length&&ids.every(i=>last.ids.includes(i))){const k=last.ids.indexOf(ids[0]),dx=bs[0].x-last.from[k].x,dy=bs[0].y-last.from[k].y;const f=up?boxIn(up.id,null):null,fits=!f||X<0||Y<0||X+W>f.w||Y+H>f.h||X+dx>=0&&Y+dy>=0&&X+dx+W<=f.w&&Y+dy+H<=f.h;if((dx||dy)&&fits)return{x:dx,y:dy}}
- const other=(up?up.children:page.nodes.filter(visible)).filter(n=>!ids.includes(n.id)&&elOf(n.id,selRow)).map(n=>boxIn(n.id,up)),room=up?boxIn(up.id,null):null,hit=(x,y,g)=>other.some(o=>x<o.x+o.w+g&&x+W+g>o.x&&y<o.y+o.h+g&&y+H+g>o.y);
+ const other=(up?up.children:page.nodes).filter(n=>!ids.includes(n.id)&&elOf(n.id,selRow)).map(n=>boxIn(n.id,up)),room=up?boxIn(up.id,null):null,hit=(x,y,g)=>other.some(o=>x<o.x+o.w+g&&x+W+g>o.x&&y<o.y+o.h+g&&y+H+g>o.y);
  // Neighbours on the same line say how things are laid out, and how far apart.
  const side=other.filter(o=>Math.min(o.y+o.h,Y+H)-Math.max(o.y,Y)>Math.min(o.h,H)*.5),pile=other.filter(o=>Math.min(o.x+o.w,X+W)-Math.max(o.x,X)>Math.min(o.w,W)*.5),gx=side.map(o=>o.x>=X+W?o.x-X-W:X-o.x-o.w).filter(g=>g>=0).sort((a,b)=>a-b)[0],gy=pile.map(o=>o.y>=Y+H?o.y-Y-H:Y-o.y-o.h).filter(g=>g>=0).sort((a,b)=>a-b)[0];
  const base=up?16:56,GX=gx!==undefined&&gx<=(up?120:240)?gx:base,GY=gy!==undefined&&gy<=(up?120:240)?gy:up?base:72,down=gy!==undefined&&(gx===undefined||gy<gx)||!!up&&gx===undefined&&W>room.w*.5,clear=up?0:20;

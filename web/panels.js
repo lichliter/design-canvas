@@ -6,7 +6,7 @@ const kindIcon=n=>n.type==='frame'?(n.layout==='row'?'row':n.layout==='col'?'col
 
 function goPage(i){if(!i||page.id===i)return;const p=doc.pages.find(p=>p.id===i);if(!p)return;page=p;sel=[];hot=null;state='';draw();panels();if(cams[i]){cam=cams[i];place()}else start();save()}
 // The first look at a page: everything if that is readable, else the top left at a size you can read.
-function start(){fit();const l=page.nodes.filter(visible);if(cam.z>=.5||!l.length)return;const z=Math.min(1,Math.max(.6,(view.clientWidth-90)/1500));cam={z,x:45-Math.min(...l.map(n=>n.x||0))*z,y:72-Math.min(...l.map(n=>n.y||0))*z};place()}
+function start(){fit();const l=page.nodes;if(cam.z>=.5||!l.length)return;const z=Math.min(1,Math.max(.6,(view.clientWidth-90)/1500));cam={z,x:45-Math.min(...l.map(n=>n.x||0))*z,y:72-Math.min(...l.map(n=>n.y||0))*z};place()}
 function drawPages(){pages_.textContent='';const h=el('header','',pages_);el('h2','',h).textContent='Pages';h.append(button('New page',()=>{const p={id:uid(),name:'Page '+(doc.pages.length+1),nodes:[]};change(()=>doc.pages.push(p));goPage(p.id);renamePage(p.id)},{icon:'plus'}),button('Hide pages and layers',()=>side('left'),{icon:'dockl',key:'⌘\\'}));
  for(const p of doc.pages){const r=el('div','item'+(p===page?' on':''),pages_);r.dataset.page=p.id;const s=el('span','',r);s.textContent=p.name;r.onclick=()=>goPage(p.id);r.ondblclick=()=>renamePage(p.id);
   const n=comments.filter(m=>m.page===p.id).reduce((t,m)=>t+unsent(m).length,0),u=unread().filter(m=>m.page===p.id).length;if(u){const i=el('i','new',r);i.textContent=u;i.title=u+' unread from AI'}if(n){const i=el('i','',r);i.textContent=n;i.title=n+' not sent yet'}
@@ -17,7 +17,7 @@ function renamePage(i){const e=pages_.querySelector(`[data-page="${i}"] span`),p
 // The tree. The first thing in it lies lowest, as in the document; in auto layout that is the reading order.
 function drawTree(){const y=tree.scrollTop;tree.textContent='';const h=el('header','',tree);el('h2','',h).textContent='Layers';
  const open=new Set(sel.flatMap(i=>chain(i).slice(0,-1).map(n=>n.id)));
- (function walk(l,d){for(const n of l){if(!d&&!visible(n))continue;const kids=n.children?.length,shut=n.id in closed?closed[n.id]:d>=1||!sel.length||!open.has(n.id),isShut=shut&&!(open.has(n.id)&&closed[n.id]!==true);
+ (function walk(l,d){for(const n of l){const kids=n.children?.length,shut=n.id in closed?closed[n.id]:d>=1||!sel.length||!open.has(n.id),isShut=shut&&!(open.has(n.id)&&closed[n.id]!==true);
    const r=el('div','item'+(linked(n.id)?' linked':'')+(sel.includes(n.id)?' on':'')+(n.hide?' off':'')+(sel.some(s=>inside(s,n.id))?' has':''),tree);r.dataset.node=n.id;r.style.paddingLeft=8+d*14+'px';
    const a=el('button','twist'+(kids?'':' none'),r);a.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${UI[isShut?'right':'down']}</svg>`;a.ariaLabel=isShut?'Expand':'Collapse';a.onclick=e=>{e.stopPropagation();closed[n.id]=!isShut;drawTree()};
    const k=el('em','',r);k.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${UI[kindIcon(n)]}</svg>`;

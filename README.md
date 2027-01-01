@@ -24,7 +24,7 @@ Open http://localhost:8123. It saves by itself.
 - Lists with your own props, such as Done or Title. Change everything alike in the frame, or only what you picked
 - "Mixed" where instances differ, and a dot beside what one instance overrides
 - Comments on a piece or an area, with replies and emojis. Your AI can leave them too
-- Snapping, distances, versions, undo, light and dark
+- Snapping, distances, undo, light and dark
 
 ## Use it with an agent
 
@@ -41,7 +41,7 @@ The server listens on your own computer only, and git ignores everything you des
 
 ## Thanks
 
-The ideas for comments and versions came from [ibelick/skills](https://github.com/ibelick/skills).
+The idea for comments came from [ibelick/skills](https://github.com/ibelick/skills).
 
 ## License
 

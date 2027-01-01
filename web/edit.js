@@ -26,9 +26,8 @@ view.addEventListener('pointerdown',e=>{if(e.target.isContentEditable||e.target.
  if(points.size===2){if(drag?.on)undo();drag=null;band=drop=null;const[a,b]=[...points.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),z:cam.z,x:(a[0]+b[0])/2,y:(a[1]+b[1])/2};return}
  const s={px:e.clientX,py:e.clientY,on:false,touch:e.pointerType==='touch'},pan=()=>{drag={...s,k:'pan',cam:{...cam}};view.classList.add('pan')};
  if(space||tool==='hand'||e.button===1||e.button===2)return pan();
- const pin=e.target.closest('.pin'),fl=e.target.closest('[data-flip]'),h=e.target.closest('.h'),nm=e.target.closest('.name');
+ const pin=e.target.closest('.pin'),h=e.target.closest('.h'),nm=e.target.closest('.name');
  if(note&&!closeNote())return;if(pin){drag={...s,k:'pin',m:comments[+pin.dataset.i]};return}
- if(fl){points.delete(e.pointerId);const n=node(nm.dataset.name),l=versions(n.of),t=l[l.indexOf(n)+ +fl.dataset.flip];if(t){shown[n.of]=t.v;sel=[t.id];refresh();save()}return}
  if(h){const i=sel[0],n=node(i);drag={...s,k:'size',h:h.dataset.h,i,b:boxIn(i,upOf(i)),was:copyOf({x:n.x,y:n.y,r:n.r,w:n.w,h:n.h}),lines:snapLines([i])};return}
  if(tool==='frame'||tool==='text'){const P=pathAt(e),up=P.ids.map(node).filter(n=>n.type==='frame'&&!flows(n)&&!listOf(n.id)).pop()||null;drag={...s,k:'draw',t:tool,up,row:P.row};return}
  const P=nm?{ids:[nm.dataset.name],row:0}:pathAt(e),deep=e.metaKey||e.ctrlKey,again=e.shiftKey&&!deep&&Date.now()-more.t<420&&P.ids.includes(more.i),i=nm?nm.dataset.name:again?more.i:e.shiftKey&&!deep?chooseMore(P):choose(P,deep||tool==='comment');
@@ -46,13 +45,13 @@ view.addEventListener('pointermove',e=>{if(points.has(e.pointerId))points.set(e.
  const o=origin();
  if(drag.k==='pin')return;
  if(drag.k==='band'||drag.k==='draw'||drag.k==='note'){drag.on=true;band={x:Math.min(drag.px,e.clientX)-o.x,y:Math.min(drag.py,e.clientY)-o.y,w:Math.abs(dx),h:Math.abs(dy)};
-  if(drag.k==='band'){const l=(drag.up?drag.up.type==='list'?[]:drag.up.children:page.nodes.filter(visible)),hit=l.filter(n=>!n.lock).filter(n=>{const r=rect(n.id,0);return r&&r.x<band.x+band.w&&r.x+r.w>band.x&&r.y<band.y+band.h&&r.y+r.h>band.y}).map(n=>n.id);sel=[...new Set([...drag.add,...hit])];selRow=0}return marks()}
+  if(drag.k==='band'){const l=(drag.up?drag.up.type==='list'?[]:drag.up.children:page.nodes),hit=l.filter(n=>!n.lock).filter(n=>{const r=rect(n.id,0);return r&&r.x<band.x+band.w&&r.x+r.w>band.x&&r.y<band.y+band.h&&r.y+r.h>band.y}).map(n=>n.id);sel=[...new Set([...drag.add,...hit])];selRow=0}return marks()}
  if(!drag.on){drag.on=true;keep();if(drag.k==='move')startMove(e)}
  drag.k==='size'?resize(dx/cam.z,dy/cam.z,e):move(dx/cam.z,dy/cam.z,e)});
 function startMove(e){let ids=topmost(sel).filter(i=>!node(i).lock&&upOf(i)?.type!=='list');if(e.altKey){ids=ids.map(i=>{const n=renew(copyOf(node(i))),l=siblings(i);l.splice(l.findIndex(k=>k.id===i)+1,0,n);return n.id});index();sel=ids;draw()}
  drag.ids=ids;drag.was=ids.map(i=>{const n=node(i);return{i,x:n.x,y:n.y,r:n.r,flow:flows(upOf(i))&&!n.abs,b:boxIn(i,null)}});drag.lines=snapLines(ids);const l=drag.was.map(w=>w.b);drag.b=l.length?{x:Math.min(...l.map(b=>b.x)),y:Math.min(...l.map(b=>b.y)),x2:Math.max(...l.map(b=>b.x+b.w)),y2:Math.max(...l.map(b=>b.y+b.h))}:null}
 // Edges and middles of the frame and the neighbours.
-function snapLines(ids){const up=upOf(ids[0]),l=(up?up.type==='list'?[]:up.children:page.nodes.filter(visible)).filter(n=>!ids.includes(n.id)).map(n=>n.id),bs=l.filter(i=>elOf(i,selRow)).map(i=>boxIn(i,null)).slice(0,80);if(up)bs.push({...boxIn(up.id,null),up:true});return bs}
+function snapLines(ids){const up=upOf(ids[0]),l=(up?up.type==='list'?[]:up.children:page.nodes).filter(n=>!ids.includes(n.id)).map(n=>n.id),bs=l.filter(i=>elOf(i,selRow)).map(i=>boxIn(i,null)).slice(0,80);if(up)bs.push({...boxIn(up.id,null),up:true});return bs}
 function stick(b,lines,ex=['l','c','r'],ey=['t','m','b']){const T=6/cam.z;let sx=null,sy=null;const X={l:b.x,c:(b.x+b.x2)/2,r:b.x2},Y={t:b.y,m:(b.y+b.y2)/2,b:b.y2};
  for(const o of lines){for(const [v,mid] of [[o.x],[o.x+o.w/2,1],[o.x+o.w]])for(const k of ex){if((k==='c')!==!!mid)continue;const d=v-X[k];if(Math.abs(d)<T&&(!sx||Math.abs(d)<Math.abs(sx.d)))sx={d,v,o}}for(const [v,mid] of [[o.y],[o.y+o.h/2,1],[o.y+o.h]])for(const k of ey){if((k==='m')!==!!mid)continue;const d=v-Y[k];if(Math.abs(d)<T&&(!sy||Math.abs(d)<Math.abs(sy.d)))sy={d,v,o}}}return{sx,sy}}
 const S=b=>({x:b.x*cam.z+cam.x,y:b.y*cam.z+cam.y,w:b.w*cam.z,h:b.h*cam.z});
@@ -104,13 +103,13 @@ function setTool(t){tool=t;view.dataset.tool=t;controls()}
 function nudge(x,y){const ids=topmost(sel).filter(i=>!node(i).lock);if(!ids.length)return;const f=ids.length===1&&flows(upOf(ids[0]))&&!node(ids[0]).abs;if(f){const up=upOf(ids[0]);if(up.type==='list')return;return order(up.layout==='row'?Math.sign(x):Math.sign(y))}change(()=>ids.forEach(i=>{const n=node(i),p=n.pin||'l';if(flows(upOf(i))&&!n.abs)return;n.y=(n.y||0)+y;if(p!=='r')n.x=(n.x||0)+x;if(p!=='l')n.r=(n.r||0)-x}))}
 addEventListener('keydown',e=>{const t=e.target,c=e.metaKey||e.ctrlKey,k=e.key.toLowerCase(),stop=()=>e.preventDefault();if(t.isContentEditable||/^(TEXTAREA|INPUT|SELECT)$/.test(t.tagName)){if(c&&k==='\\'){stop();sides()}return}
  if(e.key===' '){space=true;view.classList.add('hand');return stop()}
- if(c){const f={z:()=>e.shiftKey?redo():undo(),d:duplicate,c:copy,x:()=>{copy();remove()},v:paste,g:()=>e.shiftKey?ungroup():group(false),a:()=>{const n=node(sel[0]),l=n?siblings(n.id):page.nodes.filter(visible);sel=l.map(x=>x.id);refresh()},']':()=>order(1),'[':()=>order(-1),'\\':sides,'0':()=>zoomTo(1),'=':()=>zoomTo(cam.z*1.25),'+':()=>zoomTo(cam.z*1.25),'-':()=>zoomTo(cam.z/1.25)}[k];if(f){stop();f()}return}
+ if(c){const f={z:()=>e.shiftKey?redo():undo(),d:duplicate,c:copy,x:()=>{copy();remove()},v:paste,g:()=>e.shiftKey?ungroup():group(false),a:()=>{const n=node(sel[0]),l=n?siblings(n.id):page.nodes;sel=l.map(x=>x.id);refresh()},']':()=>order(1),'[':()=>order(-1),'\\':sides,'0':()=>zoomTo(1),'=':()=>zoomTo(cam.z*1.25),'+':()=>zoomTo(cam.z*1.25),'-':()=>zoomTo(cam.z/1.25)}[k];if(f){stop();f()}return}
  const one=sel.length===1?node(sel[0]):null;
  if(e.shiftKey&&k==='a'){stop();return one&&one.type==='frame'&&!flows(one)?change(()=>setLayout(one,flowGuess(one))):group(true)}
  if(e.shiftKey&&(e.code==='Digit1'||e.code==='Digit2')){stop();return fit(e.code==='Digit2'?sel:null)}
  if(e.key==='Escape'){stop();if(tool!=='move')return setTool('move');const u=one&&upOf(one.id);return pickOnly(u?.type==='list'?u.id:u?.id,selRow)}
  if(e.key==='Enter'&&one){stop();if(e.shiftKey)return pickOnly(upOf(one.id)?.id,selRow);if(one.type==='text')return write(one.id);if(one.children?.length){sel=one.children.map(x=>x.id);return refresh()}}
- if(e.key==='Tab'&&one){stop();const l=siblings(one.id).filter(n=>upOf(one.id)||visible(n));return pickOnly(l[(l.indexOf(one)+(e.shiftKey?l.length-1:1))%l.length].id,selRow)}
+ if(e.key==='Tab'&&one){stop();const l=siblings(one.id);return pickOnly(l[(l.indexOf(one)+(e.shiftKey?l.length-1:1))%l.length].id,selRow)}
  if(e.key==='Backspace'||e.key==='Delete'){stop();return remove()}
  const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(m){stop();const q=e.shiftKey?8:1;return nudge(m[0]*q,m[1]*q)}
  const s={v:'move',h:'hand',f:'frame',t:'text',c:'comment'}[k];if(s&&!e.altKey)setTool(s)});
