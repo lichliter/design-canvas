@@ -1,6 +1,6 @@
 # Design Canvas
 
-A small design board for the browser. You drag, resize and retype a real screen by hand, and your coding agent reads what you changed.
+A small design board for the browser. You drag, resize and retype a real screen by hand. Your coding agent reads what you changed, and the two of you have conversations right on the design.
 
 ![Two copies of a to-do list on the board, with layers on the left and properties on the right](docs/board.png)
 
