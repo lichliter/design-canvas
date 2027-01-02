@@ -35,9 +35,18 @@ function settle(p,n){const a=n.after&&p.nodes.find(o=>o.id===n.after);delete n.a
 function unstack(){const out=[];for(const p of doc.pages){const by={};for(const n of p.nodes)if(n.of)(by[n.of]||=[]).push(n);let y=Math.max(0,...p.nodes.filter(n=>!n.of||by[n.of].length<2).map(n=>(n.y||0)+sizeOf(n).h))+120;
   for(const l of Object.values(by)){l.sort((a,b)=>a.v-b.v);if(l.length>1){let x=Math.min(0,...p.nodes.map(n=>n.x||0));for(const n of l){n.x=x;n.y=y;x+=sizeOf(n).w+GAP}y+=Math.max(...l.map(n=>sizeOf(n).h))+120;out.push(l[l.length-1].id)}l.forEach(n=>{delete n.of;delete n.v})}}return out}
 
-const snap0=()=>JSON.stringify({doc,page:page.id}),keep=()=>{watch();past.push(snap0());if(past.length>120)past.shift();next=[]};
-function load(j){watched=[];const d=JSON.parse(j);doc=d.doc;page=doc.pages.find(p=>p.id===d.page)||doc.pages[0];index();sel=sel.filter(node)}
-const swap=(a,b)=>{if(!a.length)return;b.push(snap0());load(a.pop());refresh();save()},undo=()=>swap(past,next),redo=()=>swap(next,past);
+// A step back is a change, or only a pick, so one click too deep can be taken back as well.
+let chosen=null,changed=false;const pickNow=()=>({page:page.id,sel:[...sel],row:selRow,rows:rowPicks.key===pickKey()?rowPicks.of:{},state}),pickSame=(a,b)=>a.page===b.page&&JSON.stringify([a.sel,a.sel.length?[a.row,a.rows]:0])===JSON.stringify([b.sel,b.sel.length?[b.row,b.rows]:0]);
+const trim=()=>{let n=past.filter(s=>s.doc).length;while(n>120||past.length>400)if(past.shift().doc)n--};
+// Once a pick is final, the one before it becomes a step. Turning a page is none, and a change brings its own.
+function settlePick(){if(!page)return;const was=chosen,now=pickNow();chosen=now;if(changed||!was||was.page!==now.page){changed=false;return}if(pickSame(was,now))return;past.push({at:was});while(next.length&&!next[next.length-1].doc)next.pop();trim();controls()}
+const snap0=()=>({doc:JSON.stringify({doc,page:page.id}),at:pickNow()}),keep=()=>{changed=false;settlePick();watch();past.push(snap0());trim();next=[];changed=true};
+function load(j){watched=[];const d=JSON.parse(j);doc=d.doc;page=doc.pages.find(p=>p.id===d.page)||doc.pages[0];index()}
+function swap(a,b){changed=false;settlePick();let s;
+ // A pick that would show nothing new is passed over.
+ do{s=a.pop();if(!s)return panels();b.push(s.doc?snap0():{at:pickNow()});if(s.doc)load(s.doc);else if(s.at.page!==page.id)goPage(s.at.page);sel=s.at.sel.filter(node);selRow=s.at.row;rowPicks={key:pickKey(),of:s.at.rows};state=s.at.state}while(!s.doc&&pickSame(pickNow(),chosen));
+ chosen=pickNow();if(s.doc){refresh();save()}else{marks();panels()}}
+const undo=()=>swap(past,next),redo=()=>swap(next,past);
 const change=f=>{keep();f();index();mirror();sel=sel.filter(node);refresh();save()};
 const pack=()=>JSON.stringify({v:2,pages:doc.pages,page:page.id,seen,comments,base,heard});
 let saving;async function put(){const r=await fetch('board',{method:'PUT',headers:{'X-Canvas':'1'},body:pack()});if(!r.ok)throw 0}

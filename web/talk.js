@@ -7,13 +7,20 @@ const linesOf=m=>[m,...(m.more||[])],unsent=m=>linesOf(m).filter(l=>l.by!=='ai'&
 // A reaction says enough when no words are needed. The AI's goes on the user's last words, the user's on the AI's.
 const FACES=['👍','❤️','😂','👀','👎'],lastOf=(m,ai)=>linesOf(m).filter(l=>(l.by==='ai')===ai).pop(),face=(l,up)=>{if(l.re)el('i','re',up).textContent=l.re};
 async function react(m,f){const l=lastOf(m,true);l.re=l.re===f?'':f;if(!l.re)delete l.re;delete m.unread;closeNote();save();refresh();const e=l.re||'';sending=sending.then(async()=>{if(!await post([{m,l,re:e}],[])){if(l.re===f)delete l.re;save();refresh();say('Not sent. Check the connection.')}return true})}
+// When a message was written. Older boards only kept it for the last one in a thread.
+const timeOf=(m,l)=>l.at||(l===linesOf(m).pop()?m.t:0);
+const stamp=m=>{const l=linesOf(m).pop();l.at||=m.t};
+function clock(t){const d=new Date(t),day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()),ago=Math.round((day(new Date())-day(d))/864e5),at=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+ return ago<1?at:ago===1?'Yesterday '+at:ago<7?d.toLocaleDateString([],{weekday:'short'})+' '+at:d.toLocaleDateString([],{month:'short',day:'numeric',...(d.getFullYear()===new Date().getFullYear()?{}:{year:'numeric'})})+', '+at}
+// Who wrote it, where and when.
+function byline(m,l,up,top){const r=el('div','by',up),t=timeOf(m,l);el('small','',r).textContent=(l.by==='ai'?'AI':'You')+(top?' · '+IX.get(m.id).page.name+' › '+top.name:'')+(l.by!=='ai'&&!l.sent?' · not sent':'');if(t){const c=el('time','',r);c.textContent=clock(t);c.dateTime=new Date(t).toISOString();c.title=new Date(t).toLocaleString([],{dateStyle:'full',timeStyle:'short'})}}
 const drafts={};
 function talk(){const i=sel[0],l=comments.filter(m=>m.id===i&&!m.done),s=sect('Comments',l.length?String(l.length):'');if(sel.length>1){el('p','',s).textContent='To comment on all of these, press C and drag over them.';return}
  l.forEach(m=>thread(m,s));
- const t=el('textarea','',s);t.id='say-it';t.rows=2;t.placeholder='Such as “too big”. Enter sends it.';t.ariaLabel='Comment';t.value=drafts[i]||'';t.oninput=()=>drafts[i]=t.value;const add=()=>{const v=t.value.trim();if(!v)return;delete drafts[i];comments.push(keyed({id:i,row:selRow,page:page.id,text:v}));save();refresh();sendComments()};t.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();add()}if(e.key==='Escape')t.blur()};const r=el('div','row end',s);r.append(button('Send comment',add,{cls:'dark'}))}
+ const t=el('textarea','',s);t.id='say-it';t.rows=2;t.placeholder='Such as “too big”. Enter sends it.';t.ariaLabel='Comment';t.value=drafts[i]||'';t.oninput=()=>drafts[i]=t.value;const add=()=>{const v=t.value.trim();if(!v)return;delete drafts[i];comments.push(keyed({id:i,row:selRow,page:page.id,text:v,at:Date.now()}));save();refresh();sendComments()};t.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();add()}if(e.key==='Escape')t.blur()};const r=el('div','row end',s);r.append(button('Send comment',add,{cls:'dark'}))}
 // One comment in a list: where it is, and the last thing said.
 function thread(m,up){const l=linesOf(m),z=l[l.length-1],c=el('div','thread'+(m.unread?' new':'')+(m.done?' done':'')+(m.id?'':' still'),up),top=m.id&&node(m.id)&&rootOf(m.id);
- el('small','',c).textContent=(z.by==='ai'?'AI':'You')+(top?' · '+IX.get(m.id).page.name+' › '+top.name:'')+(z.by!=='ai'&&!z.sent?' · not sent':'');el('div','',c).textContent=z.text;face(z,c);if(m.id)c.onclick=()=>goThread(m)}
+ byline(m,z,c,top);el('div','',c).textContent=z.text;face(z,c);if(m.id)c.onclick=()=>goThread(m)}
 // Everything said on every page, newest first and unread on top. It shows when nothing is picked.
 function stream(){const at=m=>m.t||0,l=[...comments].sort((a,b)=>!!b.unread-!!a.unread||at(b)-at(a)),open=l.filter(m=>!m.done),old=l.filter(m=>m.done);if(!l.length)return;const h=el('header','',props);el('h3','',h).textContent='Comments';
  if(unread().length)h.append(button('Mark all as read',()=>{comments.forEach(m=>delete m.unread);save();refresh()}));open.forEach(m=>thread(m,props));if(!open.length)el('p','',props).textContent='Nothing open.';
@@ -30,7 +37,7 @@ const spotOf=m=>{const r=rect(m.id,m.row);return r&&m.area?{x:r.x+m.area.x*cam.z
 // What an area holds, so the words that are sent say more than numbers.
 function within(m){const a=spotOf(m),out=[];if(!a)return out;for(const e of world.querySelectorAll('[data-id]')){if(e.querySelector('[data-id]'))continue;const n=node(e.dataset.id),r=rect(n.id,rowOf(e)),t=tidy(e.textContent),x=r.x+r.w/2,y=r.y+r.h/2;if(!r.w||!t&&n.type!=='icon'&&n.type!=='image'||x<a.x||x>a.x+a.w||y<a.y||y>a.y+a.h)continue;const top=rootOf(n.id),s=(top.id===m.id?'':top.name+': ')+(t?`“${t}”`:n.name);if(!out.includes(s))out.push(s)}return out}
 const spot=m=>{const a=m.area;if(!a)return where(m.id,m.row);const l=a.w||a.h?within(m):[];return where(m.id,0)+(a.w||a.h?`, area x ${a.x} y ${a.y}, ${a.w} × ${a.h}`:`, spot x ${a.x} y ${a.y}`)+(l.length?`, with ${l.slice(0,12).join(', ')}${l.length>12?` and ${l.length-12} more`:''}`:'')};
-function openNote(m){if(!m)return marks();const old=comments.includes(m),reply=old&&(m.by==='ai'||m.sent),d=el('div','note',view);if(reply){const l=el('div','talked',d);linesOf(m).forEach(x=>{const c=el('div','',l);el('small','',c).textContent=(x.by==='ai'?'AI':'You')+(x.by!=='ai'&&!x.sent?' · not sent':'');el('span','',c).textContent=x.text;face(x,c)});requestAnimationFrame(()=>l.scrollTop=1e6)}
+function openNote(m){if(!m)return marks();const old=comments.includes(m),reply=old&&(m.by==='ai'||m.sent),d=el('div','note',view);if(reply){const l=el('div','talked',d);linesOf(m).forEach(x=>{const c=el('div','',l);byline(m,x,c);el('span','',c).textContent=x.text;face(x,c)});requestAnimationFrame(()=>l.scrollTop=1e6)}
  if(reply&&lastOf(m,true)){const f=el('div','faces',d),now=lastOf(m,true).re;for(const x of FACES){const b=button(x,()=>react(m,x),{on:now===x});b.ariaLabel='React with '+x;f.append(b)}}
  const t=el('textarea','',d),r=el('div','row',d);note={m,d,t,old,reply};t.rows=reply?2:3;t.placeholder=reply?'Reply':'What should change here?';t.ariaLabel=reply?'Reply':'Comment';t.value=reply?'':m.text;
  for(const k of ['pointerdown','pointermove','pointerup','wheel','dblclick'])d.addEventListener(k,e=>e.stopPropagation());
@@ -38,7 +45,7 @@ function openNote(m){if(!m)return marks();const old=comments.includes(m),reply=o
  if(reply)r.append(button(m.done?'Open again':'Resolve',()=>{m.done=!m.done;if(!m.done)delete m.done;closeNote();save();refresh()}));else if(old)r.append(button('Delete',()=>{comments=comments.filter(c=>c!==m);closeNote(true);save();refresh()}));else r.append(button('Cancel',()=>closeNote(true)));r.append(button(reply?'Reply':'Send',()=>closeNote(),{cls:'dark'}));
  if(m.unread){delete m.unread;save()}if(m.area||old){marks();panels()}else pickOnly(m.id,m.row);t.focus({preventScroll:true})}
 // Closing keeps what was written, unless it is thrown away on purpose.
-function closeNote(drop){const n=note;if(!n)return true;note=null;n.d.remove();const v=n.t.value.trim();if(!drop&&v&&n.reply){(n.m.more||=[]).push({text:v});n.m.t=Date.now();delete n.m.done;save();refresh();sendComments()}else if(!drop&&v&&v!==n.m.text){n.m.text=v;if(!n.old)comments.push(keyed(n.m));save();refresh();sendComments()}else marks();view.focus?.({preventScroll:true});return true}
+function closeNote(drop){const n=note;if(!n)return true;note=null;n.d.remove();const v=n.t.value.trim();if(!drop&&v&&n.reply){stamp(n.m);(n.m.more||=[]).push({text:v,at:Date.now()});n.m.t=Date.now();delete n.m.done;save();refresh();sendComments()}else if(!drop&&v&&v!==n.m.text){n.m.text=v;n.m.at=Date.now();if(!n.old)comments.push(keyed(n.m));save();refresh();sendComments()}else marks();view.focus?.({preventScroll:true});return true}
 function placeNote(){if(!note)return;const{m,d}=note,r=node(m.id)&&m.page===page.id&&spotOf(m);d.hidden=!r;d.style.display=r?'':'none';if(!r)return;if((m.area?!note.old||m.done:note.old)&&(r.w||r.h))box('area',r);
  const W=view.clientWidth,H=view.clientHeight,w=d.offsetWidth,h=d.offsetHeight,at=(v,max)=>Math.max(8,Math.min(v,max-8)),right=r.x+r.w+12,left=r.x-w-12,beside=right+w<W-8||left>8;
  d.style.left=(beside?right+w<W-8?right:left:at(r.x,W-w))+'px';d.style.top=(beside?at(r.y,H-h-70):r.y+r.h+12+h<H-78?r.y+r.h+12:at(r.y-h-12,H-h-70))+'px'}
@@ -66,10 +73,10 @@ let listening=false,design=null;
 function answer(t,go){const b=$('#answer');try{t?sessionStorage.answer=t:delete sessionStorage.answer}catch{}b.textContent='';b.classList.toggle('on',!!t);if(!t)return;el('span','',b).textContent=t;if(go)b.append(button('Show',()=>{answer('');const m=unread()[0];m?goThread(m):showStream()},{cls:'dark'}));b.append(button('Close',()=>answer(''),{icon:'plus',cls:'x'}))}
 // What the AI wrote since the last look: an answer to everything, a reply, or a comment of its own.
 function hear(l){if(!l.length||!ready)return;let text='',more=0;for(const x of l){heard=x.id;const t=Date.now();
-  if(x.kind==='say'){text=x.text;for(const m of comments)if(m.by!=='ai'&&m.sent&&!unsent(m).length&&!linesOf(m).some(y=>y.by==='ai'))m.done=true;comments.forEach(m=>{if(!m.id)m.done=true});comments.push(keyed({by:'ai',sent:true,text:x.text,t}))}
-  else if(x.kind==='reply'){const m=comments.find(m=>m.key===x.to);if(!m)continue;(m.more||=[]).push({by:'ai',text:x.text});m.t=t;m.unread=true;delete m.done;more++}
+  if(x.kind==='say'){text=x.text;for(const m of comments)if(m.by!=='ai'&&m.sent&&!unsent(m).length&&!linesOf(m).some(y=>y.by==='ai'))m.done=true;comments.forEach(m=>{if(!m.id)m.done=true});comments.push(keyed({by:'ai',sent:true,text:x.text,t,at:x.id}))}
+  else if(x.kind==='reply'){const m=comments.find(m=>m.key===x.to);if(!m)continue;stamp(m);(m.more||=[]).push({by:'ai',text:x.text,at:x.id});m.t=t;m.unread=true;delete m.done;more++}
   else if(x.kind==='react'){const m=comments.find(m=>m.key===x.to),y=m&&lastOf(m,false);if(y)y.re=x.text}
-  else if(x.on&&node(x.on.id)){comments.push(keyed({...x.on,by:'ai',sent:true,text:x.text,t,unread:true}));more++}}
+  else if(x.on&&node(x.on.id)){comments.push(keyed({...x.on,by:'ai',sent:true,text:x.text,t,at:x.id,unread:true}));more++}}
  save();refresh();if(text||more)answer([text,more?more===1?'1 new comment':more+' new comments':''].filter(Boolean).join(' · '),more>0)}
 async function listen(){try{const s=await(await fetch('status')).json();listening=s.listening;document.body.classList.toggle('heard',listening);
   hear((s.notes||[]).filter(x=>x.id>heard))

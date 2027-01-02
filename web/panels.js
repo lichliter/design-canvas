@@ -152,7 +152,7 @@ function controls(){ctl.textContent='';const line=()=>el('i','',ctl);[['move','M
  line();ctl.append(button('Undo',undo,{icon:'undo',off:!past.length,key:'⌘Z'}),button('Redo',redo,{icon:'redo',off:!next.length,key:'⇧⌘Z'}),button('Duplicate',duplicate,{icon:'copy',off:!sel.length,key:'⌘D'}),button('Delete',remove,{icon:'trash',off:!sel.length}));
  line();const z=button(Math.round(cam.z*100)+'%',()=>zoomTo(1));z.id='zoom';z.title='Back to 100%  ⌘0';ctl.append(button('Zoom out',()=>zoomTo(cam.z/1.25),{icon:'minus',key:'⌘−'}),z,button('Zoom in',()=>zoomTo(cam.z*1.25),{icon:'plus',key:'⌘+'}),button('Show everything',()=>fit(),{icon:'fit',key:'⇧1'}),button('Outlines',outline,{icon:'lines',key:'⇧O',on:lines_()}),button(dark?'Light':'Dark',()=>{dark=!dark;try{localStorage.dark=dark?1:''}catch{}refresh()},{icon:'sun',on:dark}));
  line();const u=unread().length,c=button(u?`Comments, ${u} unread`:'Comments',showStream,{icon:'talks',cls:'talks'+(u?' new':'')});ctl.append(c);const n=comments.reduce((t,m)=>t+unsent(m).length,0),s=button(n?`Send ${n}`:'Send changes',send,{cls:'send',off:!waiting()});s.id='send';s.title='Send what you changed by hand. Comments go out by themselves';ctl.append(s)}
-const panels=()=>{drawPages();drawTree();drawProps();controls();showSides()};
+const panels=()=>{drawPages();drawTree();drawProps();controls();showSides();setTimeout(()=>drag||settlePick())};
 function showSides(){for(const s of ['left','right']){document.body.classList.toggle('no-'+s,!!hiding[s])}try{localStorage.sides=JSON.stringify(hiding)}catch{}}
 // The canvas stays where it is on the screen when the left side folds, so nothing jumps under the pointer.
 function still(f){const x=origin().x;f();showSides();cam.x+=x-origin().x;place();marks()}
